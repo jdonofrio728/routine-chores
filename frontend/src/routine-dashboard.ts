@@ -1,6 +1,6 @@
 /** Photo-inspired, touch-friendly routine dashboard layout. */
 
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import type { PersonView, TimeOfDayKey } from "./data";
 import type { HomeAssistant } from "./ha";
 import {
@@ -20,6 +20,14 @@ const TIME_GROUPS: Array<{
   { key: "all_day", label: "All Day", icon: "✨" },
 ];
 
+interface TodoItemView {
+  uid: string;
+  summary: string;
+  status: "needs_action" | "completed";
+}
+
+type RoutineGroup = TimeOfDayKey | "todo";
+
 export class RoutineDashboard extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -27,13 +35,23 @@ export class RoutineDashboard extends LitElement {
     personColorSchemes: { attribute: false },
     _selectedPersonId: { state: true },
     _activeGroup: { state: true },
+    _todoItems: { state: true },
+    _todoLoading: { state: true },
+    _todoErrors: { state: true },
   };
 
   hass?: HomeAssistant;
   people: PersonView[] = [];
   personColorSchemes = new Map<string, PersonColorScheme>();
   private _selectedPersonId = "all";
-  private _activeGroup: TimeOfDayKey | null = null;
+  private _activeGroup: RoutineGroup | null = null;
+  private _todoItems = new Map<string, TodoItemView[]>();
+  private _todoLoading = new Set<string>();
+  private _todoErrors = new Map<string, string>();
+  private _todoVersions = new Map<string, string>();
+  private _todoPendingActions = new Set<string>();
+  private _todoQueuedRefresh = new Set<string>();
+  private _todoTimer?: number;
 
   static styles = css`
     :host {
@@ -230,6 +248,95 @@ export class RoutineDashboard extends LitElement {
       display: grid;
       gap: 10px;
     }
+    .todo-row {
+      display: flex;
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 64px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 20px;
+      background: var(
+        --routine-chore-background,
+        color-mix(
+          in srgb,
+          var(--person-accent, var(--routine-accent, #70b9ba)) 24%,
+          var(--secondary-background-color, #e8f5f4)
+        )
+      );
+      color: var(--primary-text-color);
+      font: inherit;
+      font-size: 1em;
+      text-align: left;
+      cursor: pointer;
+    }
+    .todo-row:not(.done):hover {
+      background: var(
+        --routine-chore-hover-background,
+        color-mix(
+          in srgb,
+          var(--person-accent, var(--routine-accent, #70b9ba)) 34%,
+          var(--secondary-background-color, #e8f5f4)
+        )
+      );
+    }
+    .todo-row.done {
+      background: var(
+        --routine-chore-done-background,
+        color-mix(
+          in srgb,
+          var(--person-accent, var(--routine-accent, #70b9ba)) 42%,
+          var(--secondary-background-color, #e8f5f4)
+        )
+      );
+      color: var(--routine-chore-done-color, var(--primary-text-color, #477c83));
+    }
+    .todo-row:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .todo-check {
+      order: 1;
+      display: grid;
+      flex: none;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      border: 2px solid var(
+        --routine-chore-check-color,
+        var(--person-accent, var(--routine-accent, #72b9b8))
+      );
+      border-radius: 50%;
+      color: var(
+        --routine-chore-check-color,
+        var(--person-accent, var(--routine-accent, #397d83))
+      );
+      font-size: 1.1em;
+      line-height: 1;
+    }
+    .todo-row.done .todo-check {
+      border-color: transparent;
+      background: var(
+        --routine-chore-check-done-background,
+        var(--person-accent, var(--routine-accent, #77bfc1))
+      );
+      color: white;
+    }
+    .todo-label {
+      order: 0;
+      flex: 1;
+      align-self: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 1.02em;
+      font-weight: 500;
+    }
+    .todo-error {
+      color: var(--error-color, #b3261e);
+      font-size: 0.88em;
+    }
     .empty {
       padding: 12px 4px;
       color: var(--secondary-text-color);
@@ -322,14 +429,171 @@ export class RoutineDashboard extends LitElement {
     this._selectedPersonId = deviceId;
   }
 
-  private _toggleGroup(key: TimeOfDayKey): void {
+  private _toggleGroup(key: RoutineGroup): void {
     this._activeGroup = this._activeGroup === key ? null : key;
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this._todoTimer = window.setInterval(() => {
+      for (const person of this.people) {
+        if (person.todoEntity) void this._loadTodoItems(person.todoEntity);
+      }
+    }, 60_000);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this._todoTimer !== undefined) {
+      clearInterval(this._todoTimer);
+      this._todoTimer = undefined;
+    }
+  }
+
+  protected updated(changedProperties: Map<string, unknown>): void {
+    if (changedProperties.has("hass") || changedProperties.has("people")) {
+      this._refreshTodoLists();
+    }
+  }
+
+  private _refreshTodoLists(): void {
+    const hass = this.hass;
+    if (!hass) return;
+    const entities = new Set(
+      this.people
+        .map((person) => person.todoEntity)
+        .filter((entity): entity is string => Boolean(entity))
+    );
+    for (const entityId of entities) {
+      const state = hass.states[entityId];
+      const version =
+        typeof state?.last_updated === "string"
+          ? state.last_updated
+          : state?.state ?? "missing";
+      if (this._todoVersions.get(entityId) !== version) {
+        this._todoVersions.set(entityId, version);
+        void this._loadTodoItems(entityId);
+      }
+    }
+  }
+
+  private async _loadTodoItems(
+    entityId: string,
+    refreshAfterCurrent = false
+  ): Promise<void> {
+    const hass = this.hass;
+    if (!hass) return;
+    if (this._todoLoading.has(entityId)) {
+      if (refreshAfterCurrent) {
+        this._todoQueuedRefresh = new Set(this._todoQueuedRefresh).add(entityId);
+      }
+      return;
+    }
+
+    this._todoLoading = new Set(this._todoLoading).add(entityId);
+    const errors = new Map(this._todoErrors);
+    errors.delete(entityId);
+    this._todoErrors = errors;
+
+    try {
+      const result = await hass.callService(
+        "todo",
+        "get_items",
+        { entity_id: entityId, status: ["needs_action", "completed"] },
+        undefined,
+        false,
+        true
+      );
+      const response = result.response as
+        | Record<string, { items?: unknown }>
+        | undefined;
+      const rawItems = response?.[entityId]?.items;
+      const items = Array.isArray(rawItems)
+        ? rawItems.filter(
+            (item): item is TodoItemView =>
+              typeof item === "object" &&
+              item !== null &&
+              typeof (item as TodoItemView).uid === "string" &&
+              typeof (item as TodoItemView).summary === "string" &&
+              ((item as TodoItemView).status === "needs_action" ||
+                (item as TodoItemView).status === "completed")
+          )
+        : [];
+      this._todoItems = new Map(this._todoItems).set(entityId, items);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unable to load this TODO list.";
+      this._todoErrors = new Map(this._todoErrors).set(entityId, message);
+    } finally {
+      const loading = new Set(this._todoLoading);
+      loading.delete(entityId);
+      this._todoLoading = loading;
+      if (this._todoQueuedRefresh.has(entityId)) {
+        const queued = new Set(this._todoQueuedRefresh);
+        queued.delete(entityId);
+        this._todoQueuedRefresh = queued;
+        void this._loadTodoItems(entityId);
+      }
+    }
+  }
+
+  private async _toggleTodo(entityId: string, item: TodoItemView): Promise<void> {
+    const hass = this.hass;
+    const actionId = `${entityId}:${item.uid}`;
+    if (!hass || this._todoPendingActions.has(actionId)) return;
+
+    this._todoPendingActions = new Set(this._todoPendingActions).add(actionId);
+    try {
+      await hass.callService("todo", "update_item", {
+        entity_id: entityId,
+        item: item.uid,
+        status: item.status === "completed" ? "needs_action" : "completed",
+      });
+      await this._loadTodoItems(entityId, true);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Unable to update this TODO item.";
+      this._todoErrors = new Map(this._todoErrors).set(entityId, message);
+    } finally {
+      const pending = new Set(this._todoPendingActions);
+      pending.delete(actionId);
+      this._todoPendingActions = pending;
+    }
+  }
+
+  private _todoRows() {
+    const allSelected = this._allSelected();
+    return this._selectedPeople().flatMap((person) => {
+      if (!person.todoEntity) return [];
+      return (this._todoItems.get(person.todoEntity) ?? []).map((item) => ({
+        person,
+        entityId: person.todoEntity!,
+        item,
+        label: allSelected ? `${person.name}: ${item.summary}` : item.summary,
+      }));
+    });
+  }
+
+  private _todoMessage(): string {
+    const linkedEntities = this._selectedPeople()
+      .map((person) => person.todoEntity)
+      .filter((entity): entity is string => Boolean(entity));
+    if (linkedEntities.length === 0) return "No TODO list linked";
+    for (const entityId of linkedEntities) {
+      const error = this._todoErrors.get(entityId);
+      if (error) return `TODO list error: ${error}`;
+    }
+    if (linkedEntities.some((entityId) => this._todoLoading.has(entityId))) {
+      return "Loading TODO items…";
+    }
+    return "No TODO items";
   }
 
   protected render() {
     const people = this.people;
     const allSelected = this._allSelected();
     const chores = this._todayChores();
+    const todos = this._todoRows();
     const done = chores.filter(({ chore }) => chore.done).length;
     const progress = chores.length > 0 ? (done / chores.length) * 100 : 0;
 
@@ -387,7 +651,7 @@ export class RoutineDashboard extends LitElement {
         </div>
 
         <div class="groups">
-          <nav class="group-nav" aria-label="Filter chores by time of day">
+          <nav class="group-nav" aria-label="Filter routine sections">
             ${TIME_GROUPS.map(
               (group) => html`
                 <button
@@ -400,6 +664,14 @@ export class RoutineDashboard extends LitElement {
                 </button>
               `
             )}
+            <button
+              class="group-pill"
+              aria-pressed=${this._activeGroup === "todo"}
+              @click=${() => this._toggleGroup("todo")}
+            >
+              <span class="icon" aria-hidden="true">☑️</span>
+              TODO
+            </button>
           </nav>
 
           ${TIME_GROUPS.filter(
@@ -431,6 +703,50 @@ export class RoutineDashboard extends LitElement {
               </section>
             `;
           })}
+
+          ${this._activeGroup === null || this._activeGroup === "todo"
+            ? html`
+                <section class="group" data-category="todo">
+                  <h2><span class="icon" aria-hidden="true">☑️</span>TODO</h2>
+                  ${todos.length > 0
+                    ? html`
+                        <div class="chores">
+                          ${todos.map(({ person, entityId, item, label }) => {
+                            const done = item.status === "completed";
+                            const actionId = `${entityId}:${item.uid}`;
+                            return html`
+                              <button
+                                class="todo-row ${done ? "done" : ""}"
+                                style=${`--person-accent: ${this._personPalette(person).accent}`}
+                                aria-pressed=${done}
+                                aria-label=${`${label}: ${done ? "completed" : "not completed"}`}
+                                ?disabled=${this._todoPendingActions.has(actionId)}
+                                @click=${() => this._toggleTodo(entityId, item)}
+                              >
+                                <span class="todo-check" aria-hidden="true">${done ? "✓" : nothing}</span>
+                                <span class="todo-label">${label}</span>
+                              </button>
+                            `;
+                          })}
+                        </div>
+                        ${[...new Set(
+                          this._selectedPeople()
+                            .map((person) => person.todoEntity)
+                            .filter((entity): entity is string => Boolean(entity))
+                        )]
+                          .filter((entityId) => this._todoErrors.has(entityId))
+                          .map(
+                            (entityId) => html`
+                              <div class="todo-error" role="status">
+                                TODO list error: ${this._todoErrors.get(entityId)}
+                              </div>
+                            `
+                          )}
+                      `
+                    : html`<div class="empty">${this._todoMessage()}</div>`}
+                </section>
+              `
+            : nothing}
         </div>
       </div>
     `;

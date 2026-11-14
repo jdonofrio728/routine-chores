@@ -30,6 +30,7 @@ from .const import (
     CONF_NAME,
     CONF_PERSON_ID,
     CONF_TIME_OF_DAY,
+    CONF_TODO_ENTITY,
     CONF_TYPE,
     DOMAIN,
     TIME_OF_DAY_ALL_DAY,
@@ -102,6 +103,9 @@ NAME_SCHEMA = vol.Schema(
 PERSON_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_PERSON_ID): PERSON_SELECTOR,
+        vol.Optional(CONF_TODO_ENTITY): selector.EntitySelector(
+            selector.EntitySelectorConfig(domain="todo")
+        ),
         vol.Optional(CONF_CHORE_NAME): str,
         vol.Optional(CONF_DAYS): DAYS_SELECTOR,
         vol.Optional(
@@ -116,7 +120,7 @@ SENSOR_SCHEMA = vol.Schema(
     }
 )
 
-MENU = ["add", "remove", "edit_select"]
+MENU = ["todo", "add", "remove", "edit_select"]
 
 
 def _new_chore(
@@ -137,11 +141,14 @@ def _person_entry_data(
     entry_data: dict[str, Any], chores: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """Return full person-entry data with a new chore list."""
-    return {
+    data = {
         CONF_TYPE: TYPE_PERSON,
         CONF_PERSON_ID: entry_data[CONF_PERSON_ID],
         CONF_CHORES: chores,
     }
+    if todo_entity := entry_data.get(CONF_TODO_ENTITY):
+        data[CONF_TODO_ENTITY] = todo_entity
+    return data
 
 
 def _same_name_and_time_of_day(
@@ -247,6 +254,11 @@ class RoutineChoresConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         CONF_TYPE: TYPE_PERSON,
                         CONF_PERSON_ID: person_id,
                         CONF_CHORES: chores,
+                        **(
+                            {CONF_TODO_ENTITY: user_input[CONF_TODO_ENTITY]}
+                            if user_input.get(CONF_TODO_ENTITY)
+                            else {}
+                        ),
                     },
                 )
 
@@ -309,6 +321,31 @@ class RoutineChoresOptionsFlow(config_entries.OptionsFlow):
     def _menu(self) -> config_entries.ConfigFlowResult:
         """Show the chore management menu."""
         return self.async_show_menu(step_id="init", menu_options=MENU)
+
+    async def async_step_todo(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Link or unlink this person's Home Assistant to-do list."""
+        if user_input is not None:
+            data = dict(self.config_entry.data)
+            todo_entity = user_input.get(CONF_TODO_ENTITY)
+            if todo_entity:
+                data[CONF_TODO_ENTITY] = todo_entity
+            else:
+                data.pop(CONF_TODO_ENTITY, None)
+            return self._save_data(data)
+
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_TODO_ENTITY,
+                    default=self.config_entry.data.get(CONF_TODO_ENTITY),
+                ): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain="todo")
+                )
+            }
+        )
+        return self.async_show_form(step_id="todo", data_schema=schema)
 
     def _chore_options(self) -> list[selector.SelectOptionDict]:
         """Dropdown options keyed by chore id, with distinct display labels."""

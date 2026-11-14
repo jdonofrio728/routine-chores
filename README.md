@@ -11,6 +11,10 @@ done.
   schedule and time-of-day group: **Morning**, **Evening**, or **All Day**.
   Chores are added, removed, edited and rescheduled any time via **Configure**
   on the person's entry.
+- Each person can optionally link a Home Assistant **TODO list**. In the
+  routine dashboard, its items appear in a separate **TODO** section and can be
+  checked off there or in Home Assistant. Completed items stay checked until
+  local midnight, when they return to pending; incomplete items are left alone.
 - Each chore creates a **switch** entity that:
   - is only *available* on its scheduled days (it disappears/greys out on other
     days),
@@ -27,7 +31,9 @@ done.
   On days with no scheduled chores the sensors report on (nothing
   outstanding). They expose `today`, `total_chores`, `done_chores`,
   `remaining_chores`, and `chores_by_time_of_day` as state attributes. Only
-  chores scheduled today contribute to these totals.
+  chores scheduled today contribute to these totals. A person's sensor may
+  expose the linked TODO entity ID for dashboard discovery, but never TODO
+  item state or completion.
 - The bundled **dashboard card** (`routine-chores-card`) includes both the
   original people-widget layout and a touch-friendly routine dashboard with
   chores grouped by time of day — see [Dashboard card](#dashboard-card).
@@ -50,15 +56,20 @@ of your Home Assistant configuration, then restart.
 
 1. Settings → Devices & Services → Add Integration → **Routine Chores**.
 2. Choose what to add:
-   - **Person** — pick the person from the dropdown, and (optionally) add a
-     first chore with its weekday schedule and time of day right away.
+   - **Person** — pick the person from the dropdown, optionally link a TODO
+     list, and optionally add a first chore with its weekday schedule and time
+     of day right away.
    - **'All chores done' sensor** — the global sensor across everyone. Only
      one can exist.
 3. To add more chores, open the person's entry and click **Configure**:
-    - **Add a chore** — name + days + time of day. The same name can be used
-      in different time-of-day groups (for example, Morning and Evening), with
-      independent completion switches; duplicate names within one group are
-      rejected.
+   - **Link a TODO list** — select or clear the person's Home Assistant TODO
+     list. Only the routine dashboard displays TODO items. At local midnight,
+     completed items on linked lists are returned to pending; incomplete items
+     are unchanged. Use a daily list, since all completed items on it are reset.
+   - **Add a chore** — name + days + time of day. The same name can be used
+     in different time-of-day groups (for example, Morning and Evening), with
+     independent completion switches; duplicate names within one group are
+     rejected.
    - **Remove chores** — multi-select; removed chore switches are removed too.
    - **Edit a chore** — rename, reschedule, or change its time-of-day group; the
      entity keeps its history and "done today" state across edits.
@@ -74,8 +85,13 @@ Set `layout: routine` to use the tablet-friendly layout inspired by the
 reference image. It shows a date, an All/person selector, completion progress,
 time-of-day filter pills, and large chore rows grouped into Morning, Evening,
 and All Day. Selecting a pill hides the other groups; selecting it again shows
-all groups. It shows only chores scheduled for today. The default `people`
-layout is unchanged for existing dashboards.
+all groups. Chore progress includes chores only. The default `people` layout is
+unchanged for existing dashboards.
+
+The routine layout also has a separate **TODO** section for the linked lists.
+Pending and completed items stay visible (completed items are checked); the
+TODO filter pill can show that section by itself. At local midnight, completed
+items on linked lists return to pending, while incomplete items stay unchanged.
 
 ```yaml
 type: custom:routine-chores-card

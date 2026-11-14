@@ -25,6 +25,7 @@ TIME_OF_DAY_VALUES = (
 # Person entry fields.
 CONF_PERSON_ID = "person_id"  # person registry unique_id, stable across renames
 CONF_CHORES = "chores"  # list of {"id", "name", "days", "time_of_day"}
+CONF_TODO_ENTITY = "todo_entity"  # optional linked Home Assistant todo entity
 
 # Chore fields (also used in flows).
 CONF_CHORE_ID = "id"

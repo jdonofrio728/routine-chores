@@ -7,7 +7,8 @@
 Routine Chores turns recurring household chores into Home Assistant switch
 entities, scoped to persons, with per-chore weekday schedules and time-of-day
 groups, automatic daily reset, and binary sensors that indicate when chores are
-done.
+done. A person may also link a Home Assistant TODO list for the routine
+dashboard; these items do not participate in chore sensors.
 
 ---
 
@@ -26,6 +27,8 @@ done.
    day.
 7. The bundled Lovelace card offers both the original people-widget layout and
    a touch-friendly grouped routine dashboard.
+8. In the routine dashboard, each person's linked TODO list is shown in its own
+   section; completed items reset to pending at local midnight.
 
 ## 2. Non-goals (v1)
 
@@ -36,8 +39,9 @@ done.
 
 | Concept     | Meaning                                                                 |
 | ----------- | ----------------------------------------------------------------------- |
-| **Person**  | A config entry bound to an HA `person.*` entity. Holds a chore list.     |
+| **Person**  | A config entry bound to an HA `person.*` entity. Holds a chore list and may link one HA TODO list. |
 | **Chore**   | `{id, name, days, time_of_day}` — `id` is a stable random hex string; `days` is a list of weekday keys; `time_of_day` is `morning`, `evening`, or `all_day`. |
+| **TODO item** | An item from the person's linked HA `todo.*` entity. Its completion is stored in that list; completed items return to `needs_action` at local midnight. |
 | **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
 | **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
@@ -48,13 +52,14 @@ The integration registers a config flow. The first step asks what to add:
 
 ### 4.1 Person entry (`type = "person"`)
 
-- **Config step:** a person selector (HA `person.*` entities only) plus an
-  *optional* first chore (name + days + time of day).
+- **Config step:** a person selector (HA `person.*` entities only), an optional
+  TODO entity selector, and an *optional* first chore (name + days + time of day).
 - **Data:**
   ```json
   {
     "type": "person",
     "person_id": "<person registry unique_id>",
+    "todo_entity": "todo.daily_list",
     "chores": [ {"id": "a1b2c3d4e5", "name": "Dishes", "days": ["mon","wed"], "time_of_day": "evening"} ]
   }
   ```
@@ -78,6 +83,7 @@ The integration registers a config flow. The first step asks what to add:
 ### 4.3 Options flow (Configure on an entry)
 
 - **Person entries** show a menu:
+  - **Link a TODO list** — select or clear the person's HA `todo.*` entity.
   - **Add a chore** — name + days + time of day. The same name may be used in
     different time-of-day groups, but duplicate names within the same group are
     rejected (case-insensitive). At least one day required.
@@ -129,8 +135,9 @@ The integration registers a config flow. The first step asks what to add:
 
 ### 5.2 All-done binary sensors
 
-Both sensors share the same semantics and attributes; they differ only in
-scope.
+Both sensors share the same completion semantics and chore-summary attributes;
+they differ in scope. The per-person sensor also exposes the optional linked
+TODO entity ID as frontend metadata.
 
 - **Per-person** (`binary_sensor.<person>_all_chores_done`)
   - `unique_id`: `"{entry.entry_id}:all_done"`.
@@ -149,6 +156,9 @@ scope.
     `chores_by_time_of_day` (the same totals and remaining names grouped under
     `morning`, `evening`, and `all_day`).
   - Chores not scheduled today are excluded from completion state and totals.
+  - TODO item status and content are never included in sensor states, chore
+    totals, remaining-chore lists, or time-of-day summaries. The per-person
+    sensor exposes only the linked `todo_entity` ID as dashboard metadata.
 
 ## 6. Data flow (coordinator)
 
@@ -204,6 +214,8 @@ Platform routing: `person` → (`switch`, `binary_sensor`);
 | Toggle all of a person's chores| Person's all-done sensor turns on.                           |
 | Toggle everyone's chores       | Global sensor turns on (if added).                           |
 | Midnight (local)               | All chore switches reset off; sensors recompute.             |
+| Complete a TODO item           | It stays checked on the linked HA TODO list and in the routine dashboard. |
+| Midnight (linked TODO list)    | Completed items return to pending; incomplete items are unchanged. |
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
 | HA restart mid-day             | Chores done earlier today stay on; others start off.         |
 | Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
@@ -256,8 +268,8 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   today's chores.
 - `layout: people` preserves the original widget-per-person display. The
   `layout: routine` dashboard shows a local date, an All/person selector,
-  completion progress, Morning/Evening/All Day filters, and today's chores as
-  large grouped rows. Selecting a time filter hides the other time groups;
+  chore-only completion progress, Morning/Evening/All Day filters, and today's
+  chores as large grouped rows. Selecting a time filter hides the other time groups;
   selecting it again clears the filter and shows all groups. Selecting All
   aggregates chores across the configured people and prefixes row names with
   the person's name. Person pictures are used when a matching HA `person.*`
@@ -265,6 +277,11 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - The routine dashboard is a today-only view: its date is informational, not a
   historical date picker. With no time filter active, all three sections are
   visible.
+- The routine dashboard also displays linked TODO items in a separate **TODO**
+  section and adds a TODO filter pill. Items stay checked after completion and
+  can be toggled back to pending. At local midnight, only completed items on linked lists are returned
+  to pending; incomplete items are left unchanged. The original people-widget
+  layout does not display TODO items.
 
 ### Card options
 

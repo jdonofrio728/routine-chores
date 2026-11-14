@@ -56,6 +56,7 @@ export function formatDays(days: string[]): string {
 export interface HassEntityState {
   entity_id: string;
   state: string;
+  last_updated?: string;
   attributes: Record<string, unknown>;
 }
 
@@ -82,8 +83,11 @@ export interface HomeAssistant {
   callService(
     domain: string,
     service: string,
-    serviceData?: Record<string, unknown>
-  ): Promise<unknown>;
+    serviceData?: Record<string, unknown>,
+    target?: Record<string, unknown>,
+    notifyOnError?: boolean,
+    returnResponse?: boolean
+  ): Promise<{ response?: unknown }>;
 }
 
 export interface CardConfig {

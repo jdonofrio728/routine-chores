@@ -10,15 +10,17 @@
       },
       "person": {
         "title": "Person",
-        "description": "Choose a person and optionally add their first chore, weekday schedule, and time of day. More chores can be added later via Configure on the entry.",
+        "description": "Choose a person, optionally link a TODO list, and optionally add their first chore. More chores and the TODO list can be managed later via Configure on the entry.",
         "data": {
           "person_id": "Person",
+          "todo_entity": "TODO list",
           "chore_name": "First chore (optional)",
           "days": "Days of the week (for the first chore)",
           "time_of_day": "Time of day (for the first chore)"
         },
         "data_description": {
           "person_id": "The Home Assistant person these chores belong to.",
+          "todo_entity": "Home Assistant TODO list shown in the routine dashboard. Completed items reset to pending at local midnight; use a daily list.",
           "chore_name": "For example: Take out the trash. Leave empty to add chores later.",
           "days": "The chore's switch is only available on these days, and it resets to off every midnight.",
           "time_of_day": "Choose Morning, Evening, or All Day. Existing chores default to All Day."
@@ -53,9 +55,17 @@
       "init": {
         "title": "Manage chores",
         "menu_options": {
+          "todo": "Manage TODO list",
           "add": "Add a chore",
           "remove": "Remove chores",
           "edit_select": "Edit a chore"
+        }
+      },
+      "todo": {
+        "title": "TODO list",
+        "description": "Choose the Home Assistant TODO list to show for this person in the routine dashboard, or clear the selection to unlink it. Completed items on this list reset to pending at local midnight, so use a daily list.",
+        "data": {
+          "todo_entity": "TODO list"
         }
       },
       "add": {

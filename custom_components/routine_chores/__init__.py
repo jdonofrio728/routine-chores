@@ -1,10 +1,11 @@
 """The Routine Chores integration.
 
 One config entry per person holds that person's chores, each with its own
-weekday schedule and time-of-day group, and creates one switch per chore plus
-that person's own "all chores done" binary sensor. A single additional config
-entry provides a global binary sensor that turns on once every chore of every
-person scheduled for today has been switched on.
+weekday schedule and time-of-day group, and may link a Home Assistant TODO list
+for the dashboard. It creates one switch per chore plus that person's own "all
+chores done" binary sensor. A single additional config entry provides a global
+binary sensor that turns on once every chore of every person scheduled for
+today has been switched on.
 """
 
 from __future__ import annotations
@@ -13,11 +14,13 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.event import async_track_time_change
 
 from . import static
 from .const import (
     CONF_CHORES,
+    CONF_TODO_ENTITY,
     CONF_TIME_OF_DAY,
     CONF_TYPE,
     DOMAIN,
@@ -70,6 +73,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Reload the entry whenever its data changes (options flow saves).
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
+    if todo_entity := entry.data.get(CONF_TODO_ENTITY):
+        entry.async_on_unload(
+            async_track_time_change(
+                hass,
+                lambda now: _handle_todo_midnight(
+                    hass, todo_entity, entry.title, now
+                ),
+                hour=0,
+                minute=0,
+                second=0,
+            )
+        )
+
     await hass.config_entries.async_forward_entry_setups(entry, list(platforms))
     return True
 
@@ -106,6 +122,62 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Reload the entry when its data changes."""
     await async_reload_entry(hass, entry)
+
+
+@callback
+def _handle_todo_midnight(
+    hass: HomeAssistant, todo_entity: str, person_name: str, now
+) -> None:
+    """Reset completed items on a person's linked TODO list at local midnight."""
+    hass.async_create_task(
+        _async_reset_completed_todos(hass, todo_entity, person_name)
+    )
+
+
+async def _async_reset_completed_todos(
+    hass: HomeAssistant, todo_entity: str, person_name: str
+) -> None:
+    """Return completed items to pending without changing incomplete items."""
+    try:
+        result = await hass.services.async_call(
+            "todo",
+            "get_items",
+            {"entity_id": todo_entity, "status": ["completed"]},
+            blocking=True,
+            return_response=True,
+        )
+    except Exception:
+        _LOGGER.warning(
+            "Unable to retrieve completed TODO items for %s (%s)",
+            person_name,
+            todo_entity,
+            exc_info=True,
+        )
+        return
+
+    items = (result or {}).get(todo_entity, {}).get("items", [])
+    for item in items:
+        if not isinstance(item, dict) or not item.get("uid"):
+            continue
+        try:
+            await hass.services.async_call(
+                "todo",
+                "update_item",
+                {
+                    "entity_id": todo_entity,
+                    "item": item["uid"],
+                    "status": "needs_action",
+                },
+                blocking=True,
+            )
+        except Exception:
+            _LOGGER.warning(
+                "Unable to reset completed TODO item %s for %s (%s)",
+                item.get("summary", item["uid"]),
+                person_name,
+                todo_entity,
+                exc_info=True,
+            )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

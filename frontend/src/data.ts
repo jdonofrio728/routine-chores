@@ -38,6 +38,8 @@ export interface PersonView {
   name: string;
   /** Person entity image, if a same-name HA person entity is available. */
   avatarUrl?: string;
+  /** Linked Home Assistant TODO list, when configured for this person. */
+  todoEntity?: string;
   /** Every visible chore for the person, in registry order. */
   chores: ChoreView[];
   /** Only the chores scheduled today. */
@@ -171,10 +173,23 @@ export function collectPeople(
       if (view) chores.push(view);
     }
     const todaysChores = chores.filter((c) => c.scheduledToday);
+    const todoEntity = Object.entries(hass.entities ?? {}).reduce<string | undefined>(
+      (linkedEntity, [entityId, entity]) => {
+        if (linkedEntity || !entityId.startsWith("binary_sensor.") || entity.device_id !== device.id) {
+          return linkedEntity;
+        }
+        const linkedTodo = hass.states[entityId]?.attributes.todo_entity;
+        return typeof linkedTodo === "string" && linkedTodo.startsWith("todo.")
+          ? linkedTodo
+          : undefined;
+      },
+      undefined
+    );
     return {
       deviceId: device.id,
       name,
       avatarUrl: personAvatar(hass, name),
+      todoEntity,
       chores,
       todaysChores,
       doneCount: todaysChores.filter((c) => c.done).length,

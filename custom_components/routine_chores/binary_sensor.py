@@ -42,6 +42,7 @@ from .const import (
     CONF_DAYS,
     CONF_NAME,
     CONF_PERSON_ID,
+    CONF_TODO_ENTITY,
     CONF_TIME_OF_DAY,
     CONF_TYPE,
     DOMAIN,
@@ -319,4 +320,8 @@ class PersonAllChoresDoneSensor(CoordinatorEntity, BinarySensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose a summary of this person's chores for today."""
         statuses = self._statuses()
-        return _summary_attributes(statuses)
+        attributes = _summary_attributes(statuses)
+        # This is only dashboard metadata; TODO items never enter chore totals.
+        if todo_entity := self._entry.data.get(CONF_TODO_ENTITY):
+            attributes[CONF_TODO_ENTITY] = todo_entity
+        return attributes
