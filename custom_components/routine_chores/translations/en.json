@@ -1,0 +1,107 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Routine Chores",
+        "description": "Choose what you want to add.",
+        "data": {
+          "type": "What do you want to add?"
+        }
+      },
+      "person": {
+        "title": "Person",
+        "description": "Choose a person and optionally add their first chore, weekday schedule, and time of day. More chores can be added later via Configure on the entry.",
+        "data": {
+          "person_id": "Person",
+          "chore_name": "First chore (optional)",
+          "days": "Days of the week (for the first chore)",
+          "time_of_day": "Time of day (for the first chore)"
+        },
+        "data_description": {
+          "person_id": "The Home Assistant person these chores belong to.",
+          "chore_name": "For example: Take out the trash. Leave empty to add chores later.",
+          "days": "The chore's switch is only available on these days, and it resets to off every midnight.",
+          "time_of_day": "Choose Morning, Evening, or All Day. Existing chores default to All Day."
+        }
+      },
+      "sensor": {
+        "title": "All chores done",
+        "description": "Create a binary sensor that turns on when every chore scheduled for today is done, for all persons.",
+        "data": {
+          "name": "Name"
+        },
+        "data_description": {
+          "name": "The name of the binary sensor entity."
+        }
+      }
+    },
+    "error": {
+      "name_required": "A name is required.",
+      "at_least_one_day": "Select at least one day of the week.",
+      "invalid_person": "Select a valid person.",
+      "duplicate_name": "This person already has a chore with that name in that time-of-day group."
+    },
+    "abort": {
+      "already_configured": "This entry already exists."
+    }
+  },
+  "options": {
+    "error": {
+      "select_at_least_one": "Select at least one chore to remove."
+    },
+    "step": {
+      "init": {
+        "title": "Manage chores",
+        "menu_options": {
+          "add": "Add a chore",
+          "remove": "Remove chores",
+          "edit_select": "Edit a chore"
+        }
+      },
+      "add": {
+        "title": "Add chore",
+        "description": "Set a name, weekday schedule, and time-of-day group for this chore.",
+        "data": {
+          "name": "Name",
+          "days": "Days of the week",
+          "time_of_day": "Time of day"
+        },
+        "data_description": {
+          "name": "For example: Take out the trash. You can reuse a name in a different time-of-day group.",
+          "days": "The chore's switch is only available on these days, and it resets to off every midnight.",
+          "time_of_day": "Choose Morning, Evening, or All Day."
+        }
+      },
+      "remove": {
+        "title": "Remove chores",
+        "description": "Select the chores to remove. Repeated names are labeled by time of day.",
+        "data": {
+          "chores_to_remove": "Chores"
+        }
+      },
+      "edit_select": {
+        "title": "Edit a chore",
+        "description": "Select the chore you want to rename or reschedule. Repeated names are labeled by time of day.",
+        "data": {
+          "id": "Chore"
+        }
+      },
+      "edit": {
+        "title": "Edit chore",
+        "description": "Update the name, weekday schedule, and/or time of day.",
+        "data": {
+          "name": "Name",
+          "days": "Days of the week",
+          "time_of_day": "Time of day"
+        }
+      },
+      "sensor": {
+        "title": "All chores done",
+        "description": "Update the name of the binary sensor entity.",
+        "data": {
+          "name": "Name"
+        }
+      }
+    }
+  }
+}

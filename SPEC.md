@@ -1,0 +1,337 @@
+# Routine Chores — Specification
+
+**Version:** 0.3.1
+**Domain:** `routine_chores`
+**Target:** Home Assistant 2026.10.2 (see [HA version notes](#ha-version-notes))
+
+Routine Chores turns recurring household chores into Home Assistant switch
+entities, scoped to persons, with per-chore weekday schedules and time-of-day
+groups, automatic daily reset, and binary sensors that indicate when chores are
+done.
+
+---
+
+## 1. Goals
+
+1. Chores are created, edited and removed entirely from the UI — no YAML.
+2. Chores belong to a **person**; a person may have any number of chores.
+3. Every chore has its **own schedule** (days of the week) and a time-of-day
+   group: Morning, Evening, or All Day.
+4. A chore's switch only "appears" (is available/actionable) on its scheduled
+   days and **resets to off at local midnight**.
+5. "Done" state survives Home Assistant restarts — but never carries over to a
+   new day.
+6. Binary sensors indicate when chores are done, at **per-person** level and
+   optionally at a **global (all persons)** level, with summaries by time of
+   day.
+7. The bundled Lovelace card offers both the original people-widget layout and
+   a touch-friendly grouped routine dashboard.
+
+## 2. Non-goals (v1)
+
+- No custom time ranges, overdue tracking, or streaks.
+- No YAML configuration.
+
+## 3. Concepts
+
+| Concept     | Meaning                                                                 |
+| ----------- | ----------------------------------------------------------------------- |
+| **Person**  | A config entry bound to an HA `person.*` entity. Holds a chore list.     |
+| **Chore**   | `{id, name, days, time_of_day}` — `id` is a stable random hex string; `days` is a list of weekday keys; `time_of_day` is `morning`, `evening`, or `all_day`. |
+| **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
+| **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
+| **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
+
+## 4. Config entries
+
+The integration registers a config flow. The first step asks what to add:
+
+### 4.1 Person entry (`type = "person"`)
+
+- **Config step:** a person selector (HA `person.*` entities only) plus an
+  *optional* first chore (name + days + time of day).
+- **Data:**
+  ```json
+  {
+    "type": "person",
+    "person_id": "<person registry unique_id>",
+    "chores": [ {"id": "a1b2c3d4e5", "name": "Dishes", "days": ["mon","wed"], "time_of_day": "evening"} ]
+  }
+  ```
+- **Uniqueness:** `unique_id` = the person's registry ID → one entry per
+  person; duplicates abort with "already configured".
+- **Stability:** bound to the person's **registry ID**, not the entity ID, so
+  renaming the person entity in HA does not break anything.
+- **Entities created:**
+  - one `switch` per chore,
+  - one `binary_sensor` ("All chores done") for that person,
+  - all grouped under a **device** named after the person.
+
+### 4.2 Global sensor entry (`type = "all_done_sensor"`)
+
+- **Config step:** a name (default "All chores done").
+- **Data:** `{"type": "all_done_sensor", "name": "..."}`
+- **Uniqueness:** `unique_id` = `"all_done_sensor"` → only one may exist.
+- **Entities created:** one global `binary_sensor` covering every person's
+  chores. Deviceless.
+
+### 4.3 Options flow (Configure on an entry)
+
+- **Person entries** show a menu:
+  - **Add a chore** — name + days + time of day. The same name may be used in
+    different time-of-day groups, but duplicate names within the same group are
+    rejected (case-insensitive). At least one day required.
+  - **Remove chores** — multi-select; removal also deletes the chore's switch
+    entity-registry entry.
+  - **Edit a chore** — pick a chore; rename, reschedule, and/or change its time
+    of day. The chore's
+    `id` (and therefore its entity's unique_id, entity_id, and restore
+    state) is preserved across renames.
+- **Global sensor entries** support a rename only.
+- Edit and remove selectors key chores by stable chore ID and include the
+  time-of-day group in their labels, so chores with the same name remain
+  distinguishable.
+- Saving **writes directly to `entry.data`** via
+  `hass.config_entries.async_update_entry()` and finishes the flow with an
+  empty options payload, so `entry.data` remains the single source of truth.
+- Every change triggers a full entry reload via an update listener →
+  `hass.config_entries.async_reload()` (proper entry-state lifecycle), so new
+  entities appear immediately without a restart.
+- Entry version 2 adds `time_of_day`; migration assigns existing chores to
+  `all_day` without changing chore IDs, entity IDs, schedules, or restored
+  completion state.
+
+## 5. Entities
+
+### 5.1 Chore switch (`switch.<chore_name>`)
+
+- Class: `SwitchEntity` + `RestoreEntity`; deviceless name policy
+  (`has_entity_name = True`), attached to the person's device.
+- `unique_id`: `"{entry.entry_id}:{chore_id}"`.
+- Behavior:
+  - When a chore name is reused in another time-of-day group, each switch's
+    Home Assistant entity name includes its group (for example, `Brush Teeth
+    (Morning)`); the dashboard uses the unqualified chore name in its group.
+  - `turn_on` → on; `turn_off` → off. While on, the state attribute
+    `last_done_date` is the local ISO date (used for restore semantics).
+  - **Availability:** `available` ⇔ today's weekday ∈ chore's days. On other
+    days the switch is unavailable (greyed out; not controllable from UI or
+    automations).
+  - **Midnight reset:** a local-time `async_track_time_change(0,0,0)` listener
+    sets the switch off every day.
+  - **Restore:** on `async_added_to_hass`, the previous state counts as "on"
+    only if the state was `on` **and** its `last_done_date` attribute equals
+    today; otherwise the chore starts off. A chore completed yesterday never
+    counts today.
+- State attributes: `chore_name`, `scheduled_days`, `scheduled_today`,
+  `time_of_day`, and (when on) `last_done_date`. `chore_name` retains the
+  configured name when the entity name adds a time-of-day suffix for clarity.
+
+### 5.2 All-done binary sensors
+
+Both sensors share the same semantics and attributes; they differ only in
+scope.
+
+- **Per-person** (`binary_sensor.<person>_all_chores_done`)
+  - `unique_id`: `"{entry.entry_id}:all_done"`.
+  - Icon `mdi:account-check-outline`; attached to the person's device.
+- **Global** (name chosen in the flow)
+  - `unique_id`: the global entry's `entry_id`.
+  - Icon `mdi:check-all`; deviceless.
+  - Remaining-chores attribute entries are prefixed with the person's name
+    (`"Alex: Dishes"`).
+- Semantics:
+  - `is_on` ⇔ every chore in scope scheduled **today** is done.
+    **Vacuously on** when no chores are scheduled in scope today (including
+    "no chores at all").
+  - State attributes: `today`, `total_chores`, `done_chores`,
+    `remaining_chores` (names of today's not-done chores in scope), and
+    `chores_by_time_of_day` (the same totals and remaining names grouped under
+    `morning`, `evening`, and `all_day`).
+  - Chores not scheduled today are excluded from completion state and totals.
+
+## 6. Data flow (coordinator)
+
+- One `ChoresCoordinator` **per config entry**, constructed with its
+  `config_entry` (required by HA 2026 API):
+  - person entry → scoped to that person's chores,
+  - global entry → scans all non-disabled person entries.
+- Update gathers, for each chore in scope: the entity registry lookup
+  (`"switch"` domain, platform `routine_chores`, unique_id
+  `entry:chore_id`) and the current `hass.states` value. Missing/unavailable
+  entities count as **not done**.
+- Refresh triggers:
+  - interval poll every **30 s** (fallback),
+  - immediately on any `state_changed` event for a chore switch entity id
+    (tracked set updated on each refresh),
+  - immediately after local midnight.
+- Sensor entities are `CoordinatorEntity` subclasses; both sensors of an entry
+  share that entry's coordinator.
+- Initial load uses a plain `coordinator.async_refresh()` (never raises), not
+  `async_config_entry_first_refresh()`, so setup cannot fail due to entry
+  state.
+
+## 7. File layout
+
+```
+custom_components/routine_chores/
+├── manifest.json          # domain, config_flow, codeowners @jdonofrio728
+├── const.py               # domain, entry types, chore fields, WEEKDAYS, time groups
+├── __init__.py            # setup/unload/reload, platform routing, update listener
+├── config_flow.py         # config + options flow, schemas, selectors
+├── switch.py              # ChoreSwitch (per chore)
+├── binary_sensor.py       # ChoresCoordinator, per-person + global sensors
+├── people.py              # person entity/name/device resolution helpers
+├── static.py              # card bundle serving + Lovelace resource registration
+├── frontend/dist/         # compiled dashboard card bundle (committed)
+│   └── routine-chores-card.js
+├── strings.json           # flow strings (source of truth)
+└── translations/en.json   # English translations (mirror of strings.json)
+```
+
+Platform routing: `person` → (`switch`, `binary_sensor`);
+`all_done_sensor` → (`binary_sensor`). The frontend source lives in
+`frontend/src/` at the repository root, including `routine-dashboard.ts`, and is bundled with esbuild
+(`npm run build`) into `frontend/dist/` inside the integration.
+
+## 8. User-visible behavior summary
+
+| Event                          | Result                                                       |
+| ------------------------------ | ------------------------------------------------------------ |
+| Add person entry               | Person device appears; optionally with first chore's switch. |
+| Add chore via Configure        | New switch entity immediately; starts off with schedule and time group. |
+| Edit chore time group          | Switch identity and done state are preserved.                 |
+| Toggle all of a person's chores| Person's all-done sensor turns on.                           |
+| Toggle everyone's chores       | Global sensor turns on (if added).                           |
+| Midnight (local)               | All chore switches reset off; sensors recompute.             |
+| Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
+| HA restart mid-day             | Chores done earlier today stay on; others start off.         |
+| Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
+| Delete person entry            | Device, switches and person sensor removed.                  |
+
+## 10. Dashboard card (`routine-chores-card`)
+
+A Lit-based Lovelace custom card is bundled with the integration; no
+separate frontend install is needed.
+
+### Serving & registration
+
+- Compiled bundle: `custom_components/routine_chores/frontend/dist/
+routine-chores-card.js` (committed; rebuilt via `npm run build` with
+  esbuild + TypeScript check).
+- On `async_setup` the integration registers a static path
+  (`hass.http.async_register_static_paths`) exposing the bundle at
+  `/routine_chores/…` (requires HA ≥ 2024.6, hence the raised
+  `min_ha_version`).
+- It then registers a Lovelace resource (`res_type: module`,
+  url `/routine_chores/routine-chores-card.js?v=<manifest version>`)
+  best-effort. The version query busts the browser's ES module map on each
+  release (HA is a SPA — an imported module stays loaded in a tab until the
+  page is refreshed):
+  - waits up to 60 s for the lovelace resource collection,
+  - updates an existing resource in place via `async_update_item` (never
+    creates a second one: duplicate resources would re-run
+    `customElements.define` and break the card; definitions are also
+    guarded),
+  - YAML-managed dashboards or a missing store → log message with manual
+    instructions; setup never fails because of the card.
+- Uninstalling the resource is left to the user (a stale resource pointing
+  at a removed file is harmless).
+
+### Data source (frontend-only)
+
+- One widget per **person device**: devices whose `identifiers` contain the
+  `routine_chores` domain; each device's `switch.*` registry entries are
+  that person's chores.
+- Per chore, the card reads the state attributes
+  (`scheduled_days`, `last_done_date`, `time_of_day`) and the switch state.
+  `scheduled_days` is compared against the **browser-local** day rather than the
+  `scheduled_today` attribute, because the backend only rewrites that
+  attribute on state changes — a never-touched switch would keep
+  yesterday's value past midnight.
+- Chores scheduled today: tappable chips calling `switch.turn_on` /
+  `switch.turn_off`. Off-day chores are greyed out and **not tappable**
+  (the backend switch is unavailable then anyway).
+- Per-person progress ("x of y done", "All done ✓") is computed from
+  today's chores.
+- `layout: people` preserves the original widget-per-person display. The
+  `layout: routine` dashboard shows a local date, an All/person selector,
+  completion progress, Morning/Evening/All Day filters, and today's chores as
+  large grouped rows. Selecting a time filter hides the other time groups;
+  selecting it again clears the filter and shows all groups. Selecting All
+  aggregates chores across the configured people and prefixes row names with
+  the person's name. Person pictures are used when a matching HA `person.*`
+  entity can be found; otherwise initials are shown.
+- The routine dashboard is a today-only view: its date is informational, not a
+  historical date picker. With no time filter active, all three sections are
+  visible.
+
+### Card options
+
+| Option             | Default | Meaning                                                        |
+| ------------------ | ------- | -------------------------------------------------------------- |
+| `title`            | —       | Optional header.                                               |
+| `layout`           | `people` | `people` for the original widgets; `routine` for the grouped tablet dashboard. |
+| `hide_unscheduled` | `false` | Off-day chores greyed out; `true` hides them instead.          |
+| `persons`          | —       | Optional person-name filter (case-insensitive device-name match) in either layout. |
+
+- Card re-renders on HA state changes; a 60 s local timer re-renders once
+  the local day rolls over so the view flips at midnight without entity
+  updates.
+- `getStubConfig()` returns `{}` (the picker adds the `type`); a visual editor
+  supports title, layout, off-day visibility, and person filters.
+
+### Visual editor
+
+- `getConfigElement()` is async and returns the editor element only after
+  `ha-form` has been registered: since HA lazy-loads `ha-form`, the editor
+  first triggers the tile card's editor chunk (the lovelace-mushroom
+  `loadHaComponents()` approach) and waits (max 10 s) for `ha-form` to be
+  defined, so the form renders even in a fresh editor session.
+- Saving keeps the YAML minimal: default `layout: people`, `title`,
+  `hide_unscheduled: false`, and empty `persons` are omitted from the emitted
+  config.
+- `getStubConfig()` returns `{}` (no `type` — the picker adds it), and the
+  picker entry sets `preview: true`, so the card shows a live preview in
+  the picker.
+- The card implements `getCardSize()` for masonry views; the routine layout is
+  intended for a full-width card in a dedicated dashboard view.
+
+## 11. Known limitations / future work
+
+- No service calls (e.g. `routine_chores.add_chore`) — flows only.
+- No reconfigure flow; renaming/rescheduling is via options flow, and the
+  person assignment cannot be changed after creation.
+- No custom time ranges, overdue tracking, streaks, or statistics.
+- Dashboard card: "scheduled today" is based on the browser's local time;
+  there is no historical date picker, and the visual editor does not support
+  reordering persons or per-card icons/area placement.
+- `strings.json` is English-only in `en.json`; other languages untested.
+- Minimal diagnostics support (no diagnostics platform).
+- No automated test suite yet (`pytest-homeassistant-custom-component` is the
+  natural harness; flows, midnight reset, and restore logic are the targets).
+
+## HA version notes
+
+Targeted for Home Assistant 2026.10.2. Version-specific decisions:
+
+- `Platform.TOGGLE` / the `toggle` platform **no longer exist** — chores are
+  `switch` entities.
+- `DataUpdateCoordinator` has no `async_on_remove()` and expects an explicit
+  `config_entry`; entry-scoped listeners are registered with
+  `entry.async_on_unload(...)`.
+- `async_config_entry_first_refresh()` requires `SETUP_IN_PROGRESS`; reloads
+  go through `hass.config_entries.async_reload()` so that state is correct.
+- Options-flow results land in `entry.options`, not `entry.data`; this
+  integration deliberately writes `entry.data` directly from the options flow.
+- `ConfigType` is no longer importable from `homeassistant.core` (removed in
+  2025.12; it now lives in `homeassistant.helpers.typing`). `__init__.py`
+  imports it via a try/except so both generations work without warnings.
+- `hass.data["lovelace"]` changed from a `{"resources": store|None}` dict
+  (2024.6–2025.x) to the `LovelaceData` dataclass with `.resources` /
+  `.resource_mode` (2026.x), and storage resource collections now
+  self-load on `async_create_item`. `static.py` handles both shapes and
+  both YAML-mode signals.
+- The one-time "blocking call to import_module" warning during first import
+  of a failing module is an HA loader side effect of the import error above,
+  not an integration bug; it goes away once the import succeeds.
