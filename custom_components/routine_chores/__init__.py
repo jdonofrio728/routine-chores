@@ -74,12 +74,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     if todo_entity := entry.data.get(CONF_TODO_ENTITY):
+        @callback
+        def handle_todo_midnight(now) -> None:
+            """Reset this person's linked TODO list at local midnight."""
+            _handle_todo_midnight(hass, todo_entity, entry.title, now)
+
         entry.async_on_unload(
             async_track_time_change(
                 hass,
-                lambda now: _handle_todo_midnight(
-                    hass, todo_entity, entry.title, now
-                ),
+                handle_todo_midnight,
                 hour=0,
                 minute=0,
                 second=0,
