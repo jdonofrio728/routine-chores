@@ -13,12 +13,13 @@ entity's unique_id stable across renames.
 
 from __future__ import annotations
 
+from datetime import date
 import logging
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
@@ -53,6 +54,15 @@ TIME_OF_DAY_LABELS = {
 }
 
 STATE_ON = "on"
+
+
+def _should_restore_as_done(last_state: State | None, today: date) -> bool:
+    """Return whether a saved state represents a completion from today."""
+    return (
+        last_state is not None
+        and last_state.state == STATE_ON
+        and last_state.attributes.get(ATTR_LAST_DONE_DATE) == today.isoformat()
+    )
 
 
 async def async_setup_entry(
@@ -135,13 +145,8 @@ class ChoreSwitch(SwitchEntity, RestoreEntity):
         await super().async_added_to_hass()
 
         last_state = await self.async_get_last_state()
-        if last_state is not None:
-            # Count as "done today" only if it was on and turned on today.
-            self._attr_is_on = (
-                last_state.state == STATE_ON
-                and last_state.attributes.get(ATTR_LAST_DONE_DATE)
-                == dt_util.now().date().isoformat()
-            )
+        # Count as "done today" only if it was on and turned on today.
+        self._attr_is_on = _should_restore_as_done(last_state, dt_util.now().date())
 
         # Local midnight, every day.
         self.async_on_remove(

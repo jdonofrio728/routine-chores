@@ -325,8 +325,12 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   reordering persons or per-card icons/area placement.
 - `strings.json` is English-only in `en.json`; other languages untested.
 - Minimal diagnostics support (no diagnostics platform).
-- No automated test suite yet (`pytest-homeassistant-custom-component` is the
-  natural harness; flows, midnight reset, and restore logic are the targets).
+- Automated backend tests use `pytest-homeassistant-custom-component` and cover
+  config-flow validation, entry migration, switch schedule/restore/midnight
+  behavior, TODO reset failure handling, and all-done sensor summaries. CI runs
+  these tests alongside the frontend build and TypeScript check. Platform
+  lifecycle/coordinator integration tests and browser-level card tests remain
+  useful future coverage.
 
 ## HA version notes
 

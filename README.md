@@ -52,6 +52,21 @@ done.
 Copy `custom_components/routine_chores/` into the `custom_components/` folder
 of your Home Assistant configuration, then restart.
 
+## Development and testing
+
+Run the Home Assistant integration tests and frontend checks locally:
+
+```sh
+python -m pip install -r requirements_test.txt
+python -m pytest
+npm ci
+npm run build
+```
+
+The backend tests cover config flows, entry migration, switch restore/reset
+behavior, and all-done sensor summaries. CI runs these checks on pushes and
+pull requests and verifies that the committed card bundle matches its source.
+
 ## Usage
 
 1. Settings → Devices & Services → Add Integration → **Routine Chores**.
