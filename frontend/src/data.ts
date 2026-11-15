@@ -51,8 +51,7 @@ export interface PersonView {
 /** Extract the view model for one chore switch entity, or null if unreadable. */
 export function choreView(
   hass: HomeAssistant,
-  entityId: string,
-  personName?: string
+  entityId: string
 ): ChoreView | null {
   const stateObj = hass.states[entityId];
   if (!stateObj) return null;
@@ -70,33 +69,12 @@ export function choreView(
     ? (attrs.time_of_day as TimeOfDayKey)
     : "all_day";
   const configuredName = typeof attrs.chore_name === "string" ? attrs.chore_name : null;
-  const timeOfDayLabel = {
-    morning: "Morning",
-    evening: "Evening",
-    all_day: "All Day",
-  }[timeOfDay];
   const friendlyName = attrs.friendly_name ?? entityId;
-  const generatedName = configuredName
-    ? `${configuredName} (${timeOfDayLabel})`
-    : null;
-  const generatedNames = generatedName
-    ? [
-        generatedName,
-        ...(personName
-          ? [`${personName} ${generatedName}`, `${personName}: ${generatedName}`]
-          : []),
-      ]
-    : [];
-  const isGeneratedName = generatedNames.some(
-    (name) => name.trim().toLocaleLowerCase() === friendlyName.trim().toLocaleLowerCase()
-  );
   return {
     entityId,
-    // Repeated chore names get a time suffix in Home Assistant. Its friendly
-    // name may also include the device/person name, but the dashboard already
-    // groups by person and time of day, so use the configured chore name.
-    // Keep unrelated custom entity names set by the user.
-    name: isGeneratedName && configuredName ? configuredName : friendlyName,
+    // The configured name is authoritative; Home Assistant may decorate the
+    // entity's friendly name with its device/person name.
+    name: configuredName ?? friendlyName,
     days,
     timeOfDay,
     scheduledToday: days.includes(todayKey()),
@@ -169,7 +147,7 @@ export function collectPeople(
     const name = device.name_by_user || device.name || "Unknown person";
     const chores: ChoreView[] = [];
     for (const entityId of byDevice.get(device.id) ?? []) {
-      const view = choreView(hass, entityId, name);
+      const view = choreView(hass, entityId);
       if (view) chores.push(view);
     }
     const todaysChores = chores.filter((c) => c.scheduledToday);

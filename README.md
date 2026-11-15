@@ -149,7 +149,7 @@ The compiled card is served by the integration itself at
 `/routine_chores/routine-chores-card.js`, and the Lovelace **resource** is
 registered automatically when you (re)start Home Assistant with the
 integration loaded (storage-managed dashboards, the default). Its URL is
-version-stamped (`/routine_chores/routine-chores-card.js?v=0.3.1`), and each
+version-stamped (`/routine_chores/routine-chores-card.js?v=0.3.3`), and each
 release updates the resource in place so browsers can't keep an old copy of
 the module cached.
 
@@ -157,7 +157,7 @@ If your dashboards are YAML-managed — or registration was not possible, see
 the HA log for a notice — add the resource once by hand:
 
 1. Settings → Dashboards → ⋮ → **Resources** → **Add resource**.
-2. URL: `/routine_chores/routine-chores-card.js?v=0.3.1` (the version suffix
+2. URL: `/routine_chores/routine-chores-card.js?v=0.3.3` (the version suffix
    can be omitted; for YAML-managed resources, update it when upgrading), type
    **JavaScript module**.
 
