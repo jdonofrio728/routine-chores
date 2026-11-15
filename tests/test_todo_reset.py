@@ -7,7 +7,7 @@ async def test_reset_only_updates_completed_items_with_uids(hass, monkeypatch):
     """Completed items are reset; malformed results are safely skipped."""
     calls = []
 
-    async def fake_async_call(domain, service, service_data, **kwargs):
+    async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
         calls.append((domain, service, service_data, kwargs))
         if service == "get_items":
             return {
@@ -20,7 +20,7 @@ async def test_reset_only_updates_completed_items_with_uids(hass, monkeypatch):
                 }
             }
 
-    monkeypatch.setattr(hass.services, "async_call", fake_async_call)
+    monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
     await _async_reset_completed_todos(hass, "todo.daily", "Alex")
 
@@ -45,7 +45,7 @@ async def test_reset_continues_after_an_item_update_fails(hass, monkeypatch):
     """One failed update must not prevent later completed items from resetting."""
     updated = []
 
-    async def fake_async_call(domain, service, service_data, **kwargs):
+    async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
         if service == "get_items":
             return {
                 "todo.daily": {
@@ -56,7 +56,7 @@ async def test_reset_continues_after_an_item_update_fails(hass, monkeypatch):
         if service_data["item"] == "broken":
             raise RuntimeError("TODO service failed")
 
-    monkeypatch.setattr(hass.services, "async_call", fake_async_call)
+    monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
     await _async_reset_completed_todos(hass, "todo.daily", "Alex")
 
@@ -66,9 +66,9 @@ async def test_reset_continues_after_an_item_update_fails(hass, monkeypatch):
 async def test_reset_handles_failure_to_fetch_completed_items(hass, monkeypatch):
     """A TODO service failure is logged and does not escape the reset task."""
 
-    async def fake_async_call(domain, service, service_data, **kwargs):
+    async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
         raise RuntimeError("TODO service unavailable")
 
-    monkeypatch.setattr(hass.services, "async_call", fake_async_call)
+    monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
     await _async_reset_completed_todos(hass, "todo.daily", "Alex")

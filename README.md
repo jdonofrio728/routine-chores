@@ -57,8 +57,9 @@ of your Home Assistant configuration, then restart.
 Run the Home Assistant integration tests and frontend checks locally:
 
 ```sh
-python -m pip install -r requirements_test.txt
-python -m pytest
+uv venv .venv
+uv pip install --python .venv/bin/python -r requirements_test.txt
+.venv/bin/python -m pytest
 npm ci
 npm run build
 ```
