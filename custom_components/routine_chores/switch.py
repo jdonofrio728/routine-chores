@@ -157,10 +157,13 @@ class ChoreSwitch(SwitchEntity, RestoreEntity):
 
     @callback
     def _handle_midnight(self, now) -> None:
-        """Reset the chore at the start of each day."""
-        if self._attr_is_on:
-            self._attr_is_on = False
-            self.async_write_ha_state()
+        """Reset the chore and refresh its availability at the start of each day."""
+        self._attr_is_on = False
+        # Availability depends on the current weekday. Write even when the
+        # switch was already off so Home Assistant reevaluates it as a new day
+        # begins (for example, an unavailable Wednesday chore becoming
+        # available on Wednesday).
+        self.async_write_ha_state()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Mark the chore as done."""

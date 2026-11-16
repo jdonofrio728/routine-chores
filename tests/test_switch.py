@@ -125,10 +125,11 @@ def test_midnight_reset_turns_off_and_writes_state():
     entity.async_write_ha_state.assert_called_once_with()
 
 
-def test_midnight_reset_does_not_write_when_already_off():
-    """Avoid needless state writes when the switch is already off."""
+def test_midnight_refreshes_availability_when_already_off():
+    """Refresh availability even when the switch is already off."""
     entity = SimpleNamespace(_attr_is_on=False, async_write_ha_state=Mock())
 
     ChoreSwitch._handle_midnight(entity, None)
 
-    entity.async_write_ha_state.assert_not_called()
+    assert entity._attr_is_on is False
+    entity.async_write_ha_state.assert_called_once_with()
