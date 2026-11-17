@@ -159,6 +159,7 @@ async def _async_reset_completed_todos(
         return
 
     items = (result or {}).get(todo_entity, {}).get("items", [])
+    reset_count = 0
     for item in items:
         if not isinstance(item, dict) or not item.get("uid"):
             continue
@@ -173,6 +174,7 @@ async def _async_reset_completed_todos(
                 },
                 blocking=True,
             )
+            reset_count += 1
         except Exception:
             _LOGGER.warning(
                 "Unable to reset completed TODO item %s for %s (%s)",
@@ -181,6 +183,15 @@ async def _async_reset_completed_todos(
                 todo_entity,
                 exc_info=True,
             )
+
+    _LOGGER.info(
+        "Midnight reset returned %d of %d completed TODO item(s) to pending "
+        "for %s (%s)",
+        reset_count,
+        len(items),
+        person_name,
+        todo_entity,
+    )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
