@@ -1,4 +1,4 @@
-"""Tests for resetting completed items on linked TODO lists."""
+"""Tests for clearing completed items from linked TODO lists."""
 
 import logging
 from datetime import timedelta
@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.routine_chores import _async_reset_completed_todos, static
+from custom_components.routine_chores import _async_clear_completed_todos, static
 from custom_components.routine_chores.const import (
     CONF_CHORES,
     CONF_PERSON_ID,
@@ -23,8 +23,9 @@ from custom_components.routine_chores.const import (
 )
 
 
-async def test_reset_only_updates_completed_items_with_uids(hass, monkeypatch):
-    """Completed items are reset; malformed results are safely skipped."""
+async def test_clear_removes_completed_items(hass, monkeypatch, caplog):
+    """Completed items are removed with the dedicated TODO service."""
+    caplog.set_level(logging.INFO)
     calls = []
 
     async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
@@ -42,7 +43,7 @@ async def test_reset_only_updates_completed_items_with_uids(hass, monkeypatch):
 
     monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
-    await _async_reset_completed_todos(hass, "todo.daily", "Alex")
+    await _async_clear_completed_todos(hass, "todo.daily", "Alex")
 
     assert calls[0][0:3] == (
         "todo",
@@ -51,54 +52,50 @@ async def test_reset_only_updates_completed_items_with_uids(hass, monkeypatch):
     )
     assert calls[1][0:3] == (
         "todo",
-        "update_item",
-        {
-            "entity_id": "todo.daily",
-            "item": "complete-1",
-            "status": "needs_action",
-        },
+        "remove_completed_items",
+        {"entity_id": "todo.daily"},
     )
     assert len(calls) == 2
+    assert "Midnight cleanup removed 1 completed TODO item(s)" in caplog.text
 
 
-async def test_reset_continues_after_an_item_update_fails(hass, monkeypatch):
-    """One failed update must not prevent later completed items from resetting."""
-    updated = []
+async def test_clear_handles_remove_failure(hass, monkeypatch, caplog):
+    """A list that cannot delete completed items logs a warning."""
 
     async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
         if service == "get_items":
-            return {
-                "todo.daily": {
-                    "items": [{"uid": "broken"}, {"uid": "works"}]
-                }
-            }
-        updated.append(service_data["item"])
-        if service_data["item"] == "broken":
+            return {"todo.daily": {"items": [{"uid": "done-1"}]}}
+        if service == "remove_completed_items":
             raise RuntimeError("TODO service failed")
 
     monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
-    await _async_reset_completed_todos(hass, "todo.daily", "Alex")
+    await _async_clear_completed_todos(hass, "todo.daily", "Alex")
 
-    assert updated == ["broken", "works"]
+    assert "Unable to remove completed TODO items for Alex (todo.daily)" in caplog.text
 
 
-async def test_reset_handles_failure_to_fetch_completed_items(hass, monkeypatch):
-    """A TODO service failure is logged and does not escape the reset task."""
+async def test_clear_still_attempts_removal_if_count_fetch_fails(hass, monkeypatch):
+    """Failure to count items does not prevent the removal attempt."""
+    calls = []
 
     async def fake_async_call(service_registry, domain, service, service_data, **kwargs):
-        raise RuntimeError("TODO service unavailable")
+        calls.append(service)
+        if service == "get_items":
+            raise RuntimeError("TODO service unavailable")
 
     monkeypatch.setattr(type(hass.services), "async_call", fake_async_call)
 
-    await _async_reset_completed_todos(hass, "todo.daily", "Alex")
+    await _async_clear_completed_todos(hass, "todo.daily", "Alex")
+
+    assert calls == ["get_items", "remove_completed_items"]
 
 
 async def test_midnight_listener_resets_linked_todo_list(hass, monkeypatch, caplog):
     """The entry's midnight listener resets its linked TODO list.
 
     End-to-end guard for the wiring that regressed when the listener was a
-    plain lambda: it ran in the executor thread pool, so the reset task was
+    plain lambda: it ran in the executor thread pool, so the cleanup task was
     never created and completed items survived midnight.
     """
 
@@ -119,13 +116,15 @@ async def test_midnight_listener_resets_linked_todo_list(hass, monkeypatch, capl
             }
         }
 
-    async def fake_update_item(call):
-        calls.append(("update_item", dict(call.data)))
+    async def fake_remove_completed_items(call):
+        calls.append(("remove_completed_items", dict(call.data)))
 
     hass.services.async_register(
         "todo", "get_items", fake_get_items, supports_response=SupportsResponse.ONLY
     )
-    hass.services.async_register("todo", "update_item", fake_update_item)
+    hass.services.async_register(
+        "todo", "remove_completed_items", fake_remove_completed_items
+    )
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -163,11 +162,8 @@ async def test_midnight_listener_resets_linked_todo_list(hass, monkeypatch, capl
         "get_items",
         {"entity_id": "todo.daily", "status": ["completed"]},
     ) in calls
+    assert ("remove_completed_items", {"entity_id": "todo.daily"}) in calls
     assert (
-        "update_item",
-        {"entity_id": "todo.daily", "item": "done-1", "status": "needs_action"},
-    ) in calls
-    assert (
-        "Midnight reset returned 1 of 1 completed TODO item(s) to pending "
-        "for Alex (todo.daily)" in caplog.text
+        "Midnight cleanup removed 1 completed TODO item(s) for Alex (todo.daily)"
+        in caplog.text
     )

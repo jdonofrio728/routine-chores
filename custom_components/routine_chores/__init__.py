@@ -131,16 +131,17 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 def _handle_todo_midnight(
     hass: HomeAssistant, todo_entity: str, person_name: str, now
 ) -> None:
-    """Reset completed items on a person's linked TODO list at local midnight."""
+    """Remove completed items from a person's linked TODO list at midnight."""
     hass.async_create_task(
-        _async_reset_completed_todos(hass, todo_entity, person_name)
+        _async_clear_completed_todos(hass, todo_entity, person_name)
     )
 
 
-async def _async_reset_completed_todos(
+async def _async_clear_completed_todos(
     hass: HomeAssistant, todo_entity: str, person_name: str
 ) -> None:
-    """Return completed items to pending without changing incomplete items."""
+    """Remove completed items without changing incomplete items."""
+    completed_count: int | None = None
     try:
         result = await hass.services.async_call(
             "todo",
@@ -151,47 +152,51 @@ async def _async_reset_completed_todos(
         )
     except Exception:
         _LOGGER.warning(
-            "Unable to retrieve completed TODO items for %s (%s)",
+            "Unable to count completed TODO items for %s (%s); "
+            "will still attempt to remove them",
+            person_name,
+            todo_entity,
+            exc_info=True,
+        )
+    else:
+        items = (result or {}).get(todo_entity, {}).get("items", [])
+        completed_count = sum(
+            1
+            for item in items
+            if isinstance(item, dict) and item.get("uid")
+        )
+
+    try:
+        await hass.services.async_call(
+            "todo",
+            "remove_completed_items",
+            {"entity_id": todo_entity},
+            blocking=True,
+        )
+    except Exception:
+        _LOGGER.warning(
+            "Unable to remove completed TODO items for %s (%s). "
+            "The linked list may not support deleting items.",
             person_name,
             todo_entity,
             exc_info=True,
         )
         return
 
-    items = (result or {}).get(todo_entity, {}).get("items", [])
-    reset_count = 0
-    for item in items:
-        if not isinstance(item, dict) or not item.get("uid"):
-            continue
-        try:
-            await hass.services.async_call(
-                "todo",
-                "update_item",
-                {
-                    "entity_id": todo_entity,
-                    "item": item["uid"],
-                    "status": "needs_action",
-                },
-                blocking=True,
-            )
-            reset_count += 1
-        except Exception:
-            _LOGGER.warning(
-                "Unable to reset completed TODO item %s for %s (%s)",
-                item.get("summary", item["uid"]),
-                person_name,
-                todo_entity,
-                exc_info=True,
-            )
-
-    _LOGGER.info(
-        "Midnight reset returned %d of %d completed TODO item(s) to pending "
-        "for %s (%s)",
-        reset_count,
-        len(items),
-        person_name,
-        todo_entity,
-    )
+    if completed_count is None:
+        _LOGGER.info(
+            "Midnight cleanup removed completed TODO items for %s (%s); "
+            "count unavailable",
+            person_name,
+            todo_entity,
+        )
+    else:
+        _LOGGER.info(
+            "Midnight cleanup removed %d completed TODO item(s) for %s (%s)",
+            completed_count,
+            person_name,
+            todo_entity,
+        )
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

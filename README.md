@@ -13,8 +13,8 @@ done.
   on the person's entry.
 - Each person can optionally link a Home Assistant **TODO list**. In the
   routine dashboard, its items appear in a separate **TODO** section and can be
-  checked off there or in Home Assistant. Completed items stay checked until
-  local midnight, when they return to pending; incomplete items are left alone.
+  checked off there or in Home Assistant. Completed items are removed from the
+  list at local midnight; incomplete items are left alone.
 - Each chore creates a **switch** entity that:
   - is only *available* on its scheduled days (it disappears/greys out on other
     days),
@@ -80,8 +80,8 @@ pull requests and verifies that the committed card bundle matches its source.
 3. To add more chores, open the person's entry and click **Configure**:
    - **Link a TODO list** — select or clear the person's Home Assistant TODO
      list. Only the routine dashboard displays TODO items. At local midnight,
-     completed items on linked lists are returned to pending; incomplete items
-     are unchanged. Use a daily list, since all completed items on it are reset.
+     completed items on linked lists are removed; incomplete items are
+     unchanged. Use a daily list, since completed items are deleted.
    - **Add a chore** — name + days + time of day. The same name can be used
      in different time-of-day groups (for example, Morning and Evening), with
      independent completion switches; duplicate names within one group are
@@ -107,7 +107,9 @@ unchanged for existing dashboards.
 The routine layout also has a separate **TODO** section for the linked lists.
 Pending and completed items stay visible (completed items are checked); the
 TODO filter pill can show that section by itself. At local midnight, completed
-items on linked lists return to pending, while incomplete items stay unchanged.
+items are removed from linked lists, while incomplete items stay unchanged.
+The linked list's Home Assistant integration must support deleting completed
+items for the cleanup to succeed.
 
 ```yaml
 type: custom:routine-chores-card

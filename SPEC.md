@@ -28,7 +28,7 @@ dashboard; these items do not participate in chore sensors.
 7. The bundled Lovelace card offers both the original people-widget layout and
    a touch-friendly grouped routine dashboard.
 8. In the routine dashboard, each person's linked TODO list is shown in its own
-   section; completed items reset to pending at local midnight.
+   section; completed items are removed at local midnight.
 
 ## 2. Non-goals (v1)
 
@@ -41,7 +41,7 @@ dashboard; these items do not participate in chore sensors.
 | ----------- | ----------------------------------------------------------------------- |
 | **Person**  | A config entry bound to an HA `person.*` entity. Holds a chore list and may link one HA TODO list. |
 | **Chore**   | `{id, name, days, time_of_day}` — `id` is a stable random hex string; `days` is a list of weekday keys; `time_of_day` is `morning`, `evening`, or `all_day`. |
-| **TODO item** | An item from the person's linked HA `todo.*` entity. Its completion is stored in that list; completed items return to `needs_action` at local midnight. |
+| **TODO item** | An item from the person's linked HA `todo.*` entity. Completed items are removed from the list at local midnight; incomplete items are unchanged. |
 | **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
 | **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
@@ -215,7 +215,7 @@ Platform routing: `person` → (`switch`, `binary_sensor`);
 | Toggle everyone's chores       | Global sensor turns on (if added).                           |
 | Midnight (local)               | All chore switches reset off; sensors recompute.             |
 | Complete a TODO item           | It stays checked on the linked HA TODO list and in the routine dashboard. |
-| Midnight (linked TODO list)    | Completed items return to pending; incomplete items are unchanged. |
+| Midnight (linked TODO list)    | Completed items are removed; incomplete items are unchanged. |
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
 | HA restart mid-day             | Chores done earlier today stay on; others start off.         |
 | Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
@@ -279,8 +279,9 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   visible.
 - The routine dashboard also displays linked TODO items in a separate **TODO**
   section and adds a TODO filter pill. Items stay checked after completion and
-  can be toggled back to pending. At local midnight, only completed items on linked lists are returned
-  to pending; incomplete items are left unchanged. The original people-widget
+  can be toggled back to pending. At local midnight, completed items on linked
+  lists are removed; incomplete items are left unchanged. The linked TODO
+  integration must support deleting completed items. The original people-widget
   layout does not display TODO items.
 
 ### Card options
