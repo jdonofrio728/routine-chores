@@ -1,12 +1,12 @@
 {
   "name": "routine-chores-card",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Dashboard card for the Routine Chores Home Assistant integration",
   "scripts": {
     "build": "npm run build:card && npm run build:check",
-    "build:card": "esbuild frontend/src/index.ts --bundle --format=esm --target=es2020 --minify --charset=utf8 --define:__VERSION__=\"\\\"0.3.3\\\"\" --outfile=custom_components/routine_chores/frontend/dist/routine-chores-card.js",
+    "build:card": "esbuild frontend/src/index.ts --bundle --format=esm --target=es2020 --minify --charset=utf8 --define:__VERSION__=\"\\\"0.4.0\\\"\" --outfile=custom_components/routine_chores/frontend/dist/routine-chores-card.js",
     "build:check": "tsc --noEmit"
   },
   "dependencies": {

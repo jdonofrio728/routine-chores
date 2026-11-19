@@ -7,6 +7,17 @@ CONF_TYPE = "type"
 TYPE_PERSON = "person"
 TYPE_SENSOR = "all_done_sensor"
 
+# Coin ledger services.
+SERVICE_ADD_COINS = "add_coins"
+SERVICE_SPEND_COINS = "spend_coins"
+SERVICE_BACKFILL_DAILY_BONUS = "backfill_daily_bonus"
+
+# Shared runtime data keys.
+DATA_COIN_LEDGER = "coin_ledger"
+
+# One fixed coin for a completed chore day.
+DAILY_BONUS_COINS = 1
+
 # Shared fields.
 CONF_NAME = "name"
 CONF_DAYS = "days"

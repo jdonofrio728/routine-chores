@@ -37,6 +37,14 @@ done.
 - The bundled **dashboard card** (`routine-chores-card`) includes both the
   original people-widget layout and a touch-friendly routine dashboard with
   chores grouped by time of day — see [Dashboard card](#dashboard-card).
+- Each person also gets a persistent **coin balance**. A one-coin daily bonus
+  is recorded at the end of the local day when they completed at least one
+  scheduled chore and all of that day's scheduled chores are done. Linked TODO
+  items do not count.
+- Coin changes are stored in a full transaction ledger. The integration
+  provides Home Assistant actions for adding, spending, and backfilling coins,
+  plus a separate **Coin Ledger** dashboard card for balances and transaction
+  history.
 
 ## Installation
 
@@ -65,8 +73,9 @@ npm run build
 ```
 
 The backend tests cover config flows, entry migration, switch restore/reset
-behavior, and all-done sensor summaries. CI runs these checks on pushes and
-pull requests and verifies that the committed card bundle matches its source.
+behavior, all-done sensor summaries, and coin ledger/reward behavior. CI runs
+these checks on pushes and pull requests and verifies that the committed card
+bundle matches its source.
 
 ## Usage
 
@@ -87,12 +96,62 @@ pull requests and verifies that the committed card bundle matches its source.
      independent completion switches; duplicate names within one group are
      rejected.
    - **Remove chores** — multi-select; removed chore switches are removed too.
-   - **Edit a chore** — rename, reschedule, or change its time-of-day group; the
-     entity keeps its history and "done today" state across edits.
+    - **Edit a chore** — rename, reschedule, or change its time-of-day group; the
+      entity keeps its history and "done today" state across edits.
+
+## Coins and transaction history
+
+Each person has a `sensor.<person>_coins` balance entity attached to their
+Routine Chores device. Home Assistant's History view can graph the balance;
+the integration also keeps a separate persistent ledger so each change retains
+its timestamp, amount, reason, and resulting balance.
+
+At **23:59:59 local time**, the integration checks the day before the chore
+switches reset. A person earns **1 coin** only when at least one routine chore
+was scheduled and all such chores were marked done. Linked TODO items are
+excluded. If Home Assistant is offline at the cutoff, the automatic reward is
+skipped.
+
+The following Home Assistant actions can be used in automations or scripts:
+
+- `routine_chores.add_coins` — positive whole-number amount, person, and reason.
+- `routine_chores.spend_coins` — positive whole-number amount, person, and
+  reason. The action fails if the person would have a negative balance.
+- `routine_chores.backfill_daily_bonus` — person and a past local date in
+  `YYYY-MM-DD` format. This records the fixed one-coin bonus once for a day
+  with scheduled chores; it does not verify completion, so use it to manually
+  backfill a missed eligible day.
+
+Example:
+
+```yaml
+actions:
+  - action: routine_chores.add_coins
+    data:
+      person: person.alex
+      amount: 2
+      reason: Helped with an extra task
+```
+
+The ledger card can live on its own dashboard tab. Its person picker and palette
+behavior match the routine dashboard; custom per-person colors are configured
+separately on each card. Selecting **All** shows each person's balance
+separately and a combined, person-labeled transaction stream. Older
+transactions are paginated.
+
+```yaml
+type: custom:routine-chores-ledger-card
+title: Coin History
+page_size: 20
+```
+
+The Coin Ledger visual editor provides the same person filter and palette
+choices as the Routine Chores card. `page_size` controls how many transactions
+are fetched at a time (1–100); older entries load on demand.
 
 ## Dashboard card
 
-The integration ships a Lovelace card, **Routine Chores**, that shows **one
+The integration ships two Lovelace cards. **Routine Chores** shows **one
 widget per person**: today's chores as tappable chips (tap to mark done /
 not done), a per-person "done" counter, and — on chores not scheduled today —
 they're greyed out with a tooltip explaining their full weekly schedule.
@@ -160,6 +219,7 @@ person_colors:
 The visual editor provides a palette selector for each Routine Chores person.
 The palette tints the person's widget and chore chips in the `people` layout,
 and colors their avatar indicator and chore rows in the `routine` layout.
+The Coin Ledger card provides the same palette settings and person picker.
 
 ### Installing the card (usually automatic)
 
@@ -167,7 +227,7 @@ The compiled card is served by the integration itself at
 `/routine_chores/routine-chores-card.js`, and the Lovelace **resource** is
 registered automatically when you (re)start Home Assistant with the
 integration loaded (storage-managed dashboards, the default). Its URL is
-version-stamped (`/routine_chores/routine-chores-card.js?v=0.3.3`), and each
+version-stamped (`/routine_chores/routine-chores-card.js?v=0.4.0`), and each
 release updates the resource in place so browsers can't keep an old copy of
 the module cached.
 
@@ -175,7 +235,7 @@ If your dashboards are YAML-managed — or registration was not possible, see
 the HA log for a notice — add the resource once by hand:
 
 1. Settings → Dashboards → ⋮ → **Resources** → **Add resource**.
-2. URL: `/routine_chores/routine-chores-card.js?v=0.3.3` (the version suffix
+2. URL: `/routine_chores/routine-chores-card.js?v=0.4.0` (the version suffix
    can be omitted; for YAML-managed resources, update it when upgrading), type
    **JavaScript module**.
 

@@ -2,10 +2,10 @@
 
 One config entry per person holds that person's chores, each with its own
 weekday schedule and time-of-day group, and may link a Home Assistant TODO list
-for the dashboard. It creates one switch per chore plus that person's own "all
-chores done" binary sensor. A single additional config entry provides a global
-binary sensor that turns on once every chore of every person scheduled for
-today has been switched on.
+for the dashboard. It creates one switch per chore, a per-person "all chores
+done" binary sensor, and a coin balance sensor. A persistent transaction ledger
+backs coin actions and the daily completion bonus. A single additional config
+entry can provide a global all-done binary sensor.
 """
 
 from __future__ import annotations
@@ -13,22 +13,26 @@ from __future__ import annotations
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_change
 
 from . import static
+from .coin_services import async_register_coin_services, async_track_daily_bonus
 from .const import (
     CONF_CHORES,
-    CONF_TODO_ENTITY,
     CONF_TIME_OF_DAY,
+    CONF_TODO_ENTITY,
     CONF_TYPE,
+    DATA_COIN_LEDGER,
     DOMAIN,
     TIME_OF_DAY_ALL_DAY,
     TIME_OF_DAY_VALUES,
     TYPE_PERSON,
     TYPE_SENSOR,
 )
+from .ledger import CoinLedger
+from .websocket import async_register_websocket_api
 
 try:
     # HA 2024.6 – 2025.11: ConfigType lives in homeassistant.core.
@@ -40,18 +44,29 @@ except ImportError:  # pragma: no cover — HA ≥ 2025.12 moved it back to
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS_BY_TYPE = {
-    TYPE_PERSON: (Platform.SWITCH, Platform.BINARY_SENSOR),
+    TYPE_PERSON: (Platform.SWITCH, Platform.BINARY_SENSOR, Platform.SENSOR),
     TYPE_SENSOR: (Platform.BINARY_SENSOR,),
 }
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the integration once: serve the dashboard card.
+    """Set up persistent coin services and serve the dashboard card.
 
     The compiled card bundle is exposed at /routine_chores/ and registered
     as a Lovelace resource (best effort — storage dashboards only).
     """
     await static.async_register_static_paths(hass)
+
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    ledger = CoinLedger(hass)
+    await ledger.async_load()
+    domain_data[DATA_COIN_LEDGER] = ledger
+    async_register_coin_services(hass, ledger)
+    async_register_websocket_api(hass)
+    unsubscribe = async_track_daily_bonus(hass, ledger)
+    domain_data["coin_reward_unsubscribe"] = unsubscribe
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda event: unsubscribe())
+
     # Don't block setup on the lovelace resource store becoming available.
     hass.async_create_task(static.async_register_lovelace_resource(hass))
     return True

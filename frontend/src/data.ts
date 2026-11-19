@@ -34,6 +34,13 @@ export interface ChoreView {
 
 export interface PersonView {
   deviceId: string;
+  /** Routine Chores config-entry ID carried in the device identifier. */
+  entryId: string;
+  /** Stable coin sensor entity, when available. */
+  coinEntityId?: string;
+  /** Person-registry ID used as the durable ledger account key. */
+  coinAccountId?: string;
+  coinBalance?: number;
   /** Person's display name (device name). */
   name: string;
   /** Person entity image, if a same-name HA person entity is available. */
@@ -145,6 +152,10 @@ export function collectPeople(
 
   let people: PersonView[] = devices.map((device) => {
     const name = device.name_by_user || device.name || "Unknown person";
+    const entryId =
+      device.identifiers?.find(
+        (identifier) => identifier[0] === DOMAIN
+      )?.[1] ?? device.id;
     const chores: ChoreView[] = [];
     for (const entityId of byDevice.get(device.id) ?? []) {
       const view = choreView(hass, entityId);
@@ -163,8 +174,25 @@ export function collectPeople(
       },
       undefined
     );
+    const coinEntityId = Object.entries(hass.entities ?? {}).find(
+      ([, entity]) =>
+        entity.device_id === device.id &&
+        entity.unique_id === `${entryId}:coins`
+    )?.[0];
+    const coinState = coinEntityId ? hass.states[coinEntityId] : undefined;
+    const coinAccountId =
+      typeof coinState?.attributes.person_id === "string"
+        ? coinState.attributes.person_id
+        : undefined;
+    const coinValue = coinState
+      ? Number(coinState.state)
+      : Number.NaN;
     return {
       deviceId: device.id,
+      entryId,
+      coinEntityId,
+      coinAccountId,
+      coinBalance: Number.isFinite(coinValue) ? coinValue : undefined,
       name,
       avatarUrl: personAvatar(hass, name),
       todoEntity,

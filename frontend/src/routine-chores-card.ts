@@ -16,11 +16,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { collectPeople } from "./data";
 import type { CardConfig, HomeAssistant } from "./ha";
-import {
-  isPersonColorScheme,
-  personColorForIndex,
-  type PersonColorScheme,
-} from "./person-colors";
+import { personColorSchemeMap } from "./person-colors";
 import "./card-editor"; // registers <routine-chores-card-editor>
 import { getEditorElement } from "./card-editor";
 import "./person-widget";
@@ -131,16 +127,10 @@ export class RoutineChoresCard extends LitElement {
     const people = wanted?.length
       ? allPeople.filter((person) => wanted.includes(person.name.toLowerCase()))
       : allPeople;
-    const personColorSchemes = new Map<string, PersonColorScheme>();
-    allPeople.forEach((person, index) => {
-      const configuredScheme = this.config?.person_colors?.[person.name];
-      personColorSchemes.set(
-        person.deviceId,
-        isPersonColorScheme(configuredScheme)
-          ? configuredScheme
-          : personColorForIndex(index)
-      );
-    });
+    const personColorSchemes = personColorSchemeMap(
+      allPeople,
+      this.config?.person_colors
+    );
     if (people.length === 0) {
       return html`
         <ha-card>

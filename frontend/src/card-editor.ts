@@ -12,13 +12,19 @@
  */
 
 import { LitElement, css, html, nothing } from "lit";
-import { DOMAIN, type CardConfig, type HomeAssistant } from "./ha";
+import {
+  DOMAIN,
+  type CardConfig,
+  type HomeAssistant,
+  type LedgerCardConfig,
+} from "./ha";
 import {
   isPersonColorScheme,
   PERSON_COLOR_OPTIONS,
 } from "./person-colors";
 
 const CARD_TYPE = "custom:routine-chores-card";
+const LEDGER_CARD_TYPE = "custom:routine-chores-ledger-card";
 
 /**
  * How long to wait for `ha-form` to be defined before rendering the editor
@@ -56,9 +62,15 @@ async function ensureHaFormDefined(): Promise<void> {
 }
 
 /** Create the editor element, with `ha-form` guaranteed to be loadable. */
-export async function getEditorElement(): Promise<HTMLElement> {
+export async function getEditorElement(
+  cardMode: "routine" | "ledger" = "routine"
+): Promise<HTMLElement> {
   await ensureHaFormDefined();
-  return document.createElement("routine-chores-card-editor");
+  const editor = document.createElement(
+    "routine-chores-card-editor"
+  ) as CardEditor;
+  editor.cardMode = cardMode;
+  return editor;
 }
 
 interface FormSchemaItem {
@@ -67,10 +79,11 @@ interface FormSchemaItem {
 }
 
 const LABELS: Record<string, string> = {
-  title: "Title",
-  layout: "Layout",
-  hide_unscheduled: "Hide chores not scheduled today",
-  persons: "Persons shown",
+    title: "Title",
+    layout: "Layout",
+    hide_unscheduled: "Hide chores not scheduled today",
+    persons: "Persons shown",
+    page_size: "Transactions per page",
 };
 
 interface SelectOption {
@@ -81,10 +94,12 @@ interface SelectOption {
 export class CardEditor extends LitElement {
   static properties = {
     hass: { attribute: false },
+    cardMode: { attribute: false },
   };
 
   hass?: HomeAssistant;
-  private _config?: CardConfig;
+  cardMode: "routine" | "ledger" = "routine";
+  private _config?: CardConfig | LedgerCardConfig;
 
   static styles = css`
     :host {
@@ -93,26 +108,37 @@ export class CardEditor extends LitElement {
   `;
 
   /** Called by Home Assistant's card editor with the card configuration. */
-  setConfig(config: CardConfig): void {
+  setConfig(config: CardConfig | LedgerCardConfig): void {
     this._config = config;
     this.requestUpdate();
   }
 
   private _schema(): FormSchemaItem[] {
-    return [
+    const schema: FormSchemaItem[] = [
       { name: "title", selector: { text: {} } },
-      {
-        name: "layout",
-        selector: {
-          select: {
-            options: [
-              { value: "people", label: "People" },
-              { value: "routine", label: "Routine dashboard" },
-            ],
+    ];
+    if (this.cardMode === "routine") {
+      schema.push(
+        {
+          name: "layout",
+          selector: {
+            select: {
+              options: [
+                { value: "people", label: "People" },
+                { value: "routine", label: "Routine dashboard" },
+              ],
+            },
           },
         },
-      },
-      { name: "hide_unscheduled", selector: { boolean: {} } },
+        { name: "hide_unscheduled", selector: { boolean: {} } }
+      );
+    } else {
+      schema.push({
+        name: "page_size",
+        selector: { number: { min: 1, max: 100, step: 1, mode: "box" } },
+      });
+    }
+    schema.push(
       {
         name: "persons",
         selector: { select: { multiple: true, options: this._personOptions() } },
@@ -120,8 +146,9 @@ export class CardEditor extends LitElement {
       ...this._personColorFields().map(({ field }) => ({
         name: field,
         selector: { select: { options: PERSON_COLOR_OPTIONS } },
-      })),
-    ];
+      }))
+    );
+    return schema;
   }
 
   private _personColorFields(): Array<{ field: string; personName: string }> {
@@ -149,15 +176,21 @@ export class CardEditor extends LitElement {
 
   /** Value fed to the form, normalized from the card config. */
   private get _formValue(): Record<string, unknown> {
-    const config: Partial<CardConfig> = this._config ?? {};
+    const config = this._config;
     const value: Record<string, unknown> = {
-      title: typeof config.title === "string" ? config.title : "",
-      layout: config.layout === "routine" ? "routine" : "people",
-      hide_unscheduled: config.hide_unscheduled === true,
-      persons: Array.isArray(config.persons) ? config.persons : [],
+      title: typeof config?.title === "string" ? config.title : "",
+      persons: Array.isArray(config?.persons) ? config.persons : [],
     };
+    if (this.cardMode === "routine") {
+      const routineConfig = config as CardConfig | undefined;
+      value.layout = routineConfig?.layout === "routine" ? "routine" : "people";
+      value.hide_unscheduled = routineConfig?.hide_unscheduled === true;
+    } else {
+      const ledgerConfig = config as LedgerCardConfig | undefined;
+      value.page_size = ledgerConfig?.page_size ?? 20;
+    }
     for (const { field, personName } of this._personColorFields()) {
-      const scheme = config.person_colors?.[personName];
+      const scheme = config?.person_colors?.[personName];
       value[field] = isPersonColorScheme(scheme) ? scheme : "auto";
     }
     return value;
@@ -180,15 +213,22 @@ export class CardEditor extends LitElement {
 
     // Rebuild the config from the form, keeping YAML minimal: defaults are
     // omitted rather than written out.
-    const config: CardConfig = { type: CARD_TYPE };
+    const config: CardConfig | LedgerCardConfig = {
+      type: this.cardMode === "routine" ? CARD_TYPE : LEDGER_CARD_TYPE,
+    } as CardConfig | LedgerCardConfig;
     if (typeof value.title === "string" && value.title.trim() !== "") {
       config.title = value.title.trim();
     }
-    if (value.layout === "routine") {
-      config.layout = "routine";
-    }
-    if (value.hide_unscheduled === true) {
-      config.hide_unscheduled = true;
+    if (this.cardMode === "routine") {
+      const routineConfig = config as CardConfig;
+      if (value.layout === "routine") {
+        routineConfig.layout = "routine";
+      }
+      if (value.hide_unscheduled === true) {
+        routineConfig.hide_unscheduled = true;
+      }
+    } else if (typeof value.page_size === "number" && value.page_size !== 20) {
+      (config as LedgerCardConfig).page_size = value.page_size;
     }
     if (Array.isArray(value.persons) && value.persons.length > 0) {
       config.persons = value.persons.map(String);

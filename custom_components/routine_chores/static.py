@@ -70,6 +70,9 @@ async def async_register_static_paths(hass: HomeAssistant) -> None:
             dist / CARD_FILE,
         )
         return
+    if hass.http is None:
+        _LOGGER.debug("HTTP is not initialized; skipping static card registration")
+        return
 
     await hass.http.async_register_static_paths(
         [StaticPathConfig(STATIC_URL, str(dist), cache_headers=False)]

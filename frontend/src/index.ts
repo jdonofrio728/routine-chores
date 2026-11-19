@@ -8,6 +8,7 @@
 
 import { DOMAIN } from "./ha";
 import { RoutineChoresCard } from "./routine-chores-card";
+import { RoutineChoresLedgerCard } from "./coin-ledger-card";
 
 declare const __VERSION__: string;
 
@@ -33,6 +34,13 @@ win.customCards.push({
   preview: true,
   documentationURL: "https://github.com/jdonofrio728/routine-chores",
 });
+win.customCards.push({
+  type: "routine-chores-ledger-card",
+  name: "Routine Chores Coin Ledger",
+  description: "Per-person coin balances and paginated transaction history.",
+  preview: true,
+  documentationURL: "https://github.com/jdonofrio728/routine-chores",
+});
 
 console.info(
   `%c ROUTINE-CHORES-CARD %c ${__VERSION__} `,
@@ -46,3 +54,4 @@ if (!customElements.get("routine-chores-card")) {
 }
 
 export { RoutineChoresCard, DOMAIN };
+export { RoutineChoresLedgerCard };

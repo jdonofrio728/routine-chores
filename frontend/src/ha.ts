@@ -72,6 +72,7 @@ export interface HassDevice {
 export interface HassEntityRegistryEntry {
   entity_id: string;
   device_id?: string | null;
+  unique_id?: string;
   disabled_by?: string | null;
   hidden_by?: string | null;
 }
@@ -88,6 +89,7 @@ export interface HomeAssistant {
     notifyOnError?: boolean,
     returnResponse?: boolean
   ): Promise<{ response?: unknown }>;
+  callWS<T = unknown>(message: Record<string, unknown>): Promise<T>;
 }
 
 export interface CardConfig {
@@ -108,4 +110,16 @@ export interface CardConfig {
   persons?: string[];
   /** Optional accent palette per person display name (people layout only). */
   person_colors?: Record<string, PersonColorScheme>;
+}
+
+export interface LedgerCardConfig {
+  type: "custom:routine-chores-ledger-card";
+  /** Optional card header. */
+  title?: string;
+  /** Optional filter matched case-insensitively against person device names. */
+  persons?: string[];
+  /** Optional accent palette per person, matching the Routine Chores card. */
+  person_colors?: Record<string, PersonColorScheme>;
+  /** Number of transactions loaded per page, from 1 to 100. */
+  page_size?: number;
 }

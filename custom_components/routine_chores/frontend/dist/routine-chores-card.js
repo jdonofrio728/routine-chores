@@ -1,7 +1,7 @@
-var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"Mon",tue:"Tue",wed:"Wed",thu:"Thu",fri:"Fri",sat:"Sat",sun:"Sun"};function de(s=new Date){return le[(s.getDay()+6)%7]}function he(s){let e=s.filter(t=>le.includes(t));return e.length===0?"Not scheduled":e.length===7?"Every day":e.length===2&&e.includes("sat")&&e.includes("sun")?"Weekends":e.length===5&&!e.includes("sat")&&!e.includes("sun")?"Weekdays":e.map(t=>De[t]).join(", ")}var B=globalThis,F=B.ShadowRoot&&(B.ShadyCSS===void 0||B.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,Y=Symbol(),pe=new WeakMap,T=class{constructor(e,t,o){if(this._$cssResult$=!0,o!==Y)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=e,this.t=t}get styleSheet(){let e=this.o,t=this.t;if(F&&e===void 0){let o=t!==void 0&&t.length===1;o&&(e=pe.get(t)),e===void 0&&((this.o=e=new CSSStyleSheet).replaceSync(this.cssText),o&&pe.set(t,e))}return e}toString(){return this.cssText}},ue=s=>new T(typeof s=="string"?s:s+"",void 0,Y),v=(s,...e)=>{let t=s.length===1?s[0]:e.reduce((o,r,n)=>o+(i=>{if(i._$cssResult$===!0)return i.cssText;if(typeof i=="number")return i;throw Error("Value passed to 'css' function must be a 'css' function result: "+i+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(r)+s[n+1],s[0]);return new T(t,s,Y)},me=(s,e)=>{if(F)s.adoptedStyleSheets=e.map(t=>t instanceof CSSStyleSheet?t:t.styleSheet);else for(let t of e){let o=document.createElement("style"),r=B.litNonce;r!==void 0&&o.setAttribute("nonce",r),o.textContent=t.cssText,s.appendChild(o)}},Q=F?s=>s:s=>s instanceof CSSStyleSheet?(e=>{let t="";for(let o of e.cssRules)t+=o.cssText;return ue(t)})(s):s;var{is:Le,defineProperty:Ne,getOwnPropertyDescriptor:Ie,getOwnPropertyNames:Me,getOwnPropertySymbols:He,getPrototypeOf:Ue}=Object,b=globalThis,fe=b.trustedTypes,Ve=fe?fe.emptyScript:"",ze=b.reactiveElementPolyfillSupport,R=(s,e)=>s,J={toAttribute(s,e){switch(e){case Boolean:s=s?Ve:null;break;case Object:case Array:s=s==null?s:JSON.stringify(s)}return s},fromAttribute(s,e){let t=s;switch(e){case Boolean:t=s!==null;break;case Number:t=s===null?null:Number(s);break;case Object:case Array:try{t=JSON.parse(s)}catch{t=null}}return t}},ve=(s,e)=>!Le(s,e),ge={attribute:!0,type:String,converter:J,reflect:!1,useDefault:!1,hasChanged:ve};Symbol.metadata??(Symbol.metadata=Symbol("metadata")),b.litPropertyMetadata??(b.litPropertyMetadata=new WeakMap);var y=class extends HTMLElement{static addInitializer(e){this._$Ei(),(this.l??(this.l=[])).push(e)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(e,t=ge){if(t.state&&(t.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(e)&&((t=Object.create(t)).wrapped=!0),this.elementProperties.set(e,t),!t.noAccessor){let o=Symbol(),r=this.getPropertyDescriptor(e,o,t);r!==void 0&&Ne(this.prototype,e,r)}}static getPropertyDescriptor(e,t,o){let{get:r,set:n}=Ie(this.prototype,e)??{get(){return this[t]},set(i){this[t]=i}};return{get:r,set(i){let l=r?.call(this);n?.call(this,i),this.requestUpdate(e,l,o)},configurable:!0,enumerable:!0}}static getPropertyOptions(e){return this.elementProperties.get(e)??ge}static _$Ei(){if(this.hasOwnProperty(R("elementProperties")))return;let e=Ue(this);e.finalize(),e.l!==void 0&&(this.l=[...e.l]),this.elementProperties=new Map(e.elementProperties)}static finalize(){if(this.hasOwnProperty(R("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(R("properties"))){let t=this.properties,o=[...Me(t),...He(t)];for(let r of o)this.createProperty(r,t[r])}let e=this[Symbol.metadata];if(e!==null){let t=litPropertyMetadata.get(e);if(t!==void 0)for(let[o,r]of t)this.elementProperties.set(o,r)}this._$Eh=new Map;for(let[t,o]of this.elementProperties){let r=this._$Eu(t,o);r!==void 0&&this._$Eh.set(r,t)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(e){let t=[];if(Array.isArray(e)){let o=new Set(e.flat(1/0).reverse());for(let r of o)t.unshift(Q(r))}else e!==void 0&&t.push(Q(e));return t}static _$Eu(e,t){let o=t.attribute;return o===!1?void 0:typeof o=="string"?o:typeof e=="string"?e.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(e=>this.enableUpdating=e),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(e=>e(this))}addController(e){(this._$EO??(this._$EO=new Set)).add(e),this.renderRoot!==void 0&&this.isConnected&&e.hostConnected?.()}removeController(e){this._$EO?.delete(e)}_$E_(){let e=new Map,t=this.constructor.elementProperties;for(let o of t.keys())this.hasOwnProperty(o)&&(e.set(o,this[o]),delete this[o]);e.size>0&&(this._$Ep=e)}createRenderRoot(){let e=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return me(e,this.constructor.elementStyles),e}connectedCallback(){this.renderRoot??(this.renderRoot=this.createRenderRoot()),this.enableUpdating(!0),this._$EO?.forEach(e=>e.hostConnected?.())}enableUpdating(e){}disconnectedCallback(){this._$EO?.forEach(e=>e.hostDisconnected?.())}attributeChangedCallback(e,t,o){this._$AK(e,o)}_$ET(e,t){let o=this.constructor.elementProperties.get(e),r=this.constructor._$Eu(e,o);if(r!==void 0&&o.reflect===!0){let n=(o.converter?.toAttribute!==void 0?o.converter:J).toAttribute(t,o.type);this._$Em=e,n==null?this.removeAttribute(r):this.setAttribute(r,n),this._$Em=null}}_$AK(e,t){let o=this.constructor,r=o._$Eh.get(e);if(r!==void 0&&this._$Em!==r){let n=o.getPropertyOptions(r),i=typeof n.converter=="function"?{fromAttribute:n.converter}:n.converter?.fromAttribute!==void 0?n.converter:J;this._$Em=r;let l=i.fromAttribute(t,n.type);this[r]=l??this._$Ej?.get(r)??l,this._$Em=null}}requestUpdate(e,t,o,r=!1,n){if(e!==void 0){let i=this.constructor;if(r===!1&&(n=this[e]),o??(o=i.getPropertyOptions(e)),!((o.hasChanged??ve)(n,t)||o.useDefault&&o.reflect&&n===this._$Ej?.get(e)&&!this.hasAttribute(i._$Eu(e,o))))return;this.C(e,t,o)}this.isUpdatePending===!1&&(this._$ES=this._$EP())}C(e,t,{useDefault:o,reflect:r,wrapped:n},i){o&&!(this._$Ej??(this._$Ej=new Map)).has(e)&&(this._$Ej.set(e,i??t??this[e]),n!==!0||i!==void 0)||(this._$AL.has(e)||(this.hasUpdated||o||(t=void 0),this._$AL.set(e,t)),r===!0&&this._$Em!==e&&(this._$Eq??(this._$Eq=new Set)).add(e))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(t){Promise.reject(t)}let e=this.scheduleUpdate();return e!=null&&await e,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??(this.renderRoot=this.createRenderRoot()),this._$Ep){for(let[r,n]of this._$Ep)this[r]=n;this._$Ep=void 0}let o=this.constructor.elementProperties;if(o.size>0)for(let[r,n]of o){let{wrapped:i}=n,l=this[r];i!==!0||this._$AL.has(r)||l===void 0||this.C(r,void 0,n,l)}}let e=!1,t=this._$AL;try{e=this.shouldUpdate(t),e?(this.willUpdate(t),this._$EO?.forEach(o=>o.hostUpdate?.()),this.update(t)):this._$EM()}catch(o){throw e=!1,this._$EM(),o}e&&this._$AE(t)}willUpdate(e){}_$AE(e){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(e)),this.updated(e)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(e){return!0}update(e){this._$Eq&&(this._$Eq=this._$Eq.forEach(t=>this._$ET(t,this[t]))),this._$EM()}updated(e){}firstUpdated(e){}};y.elementStyles=[],y.shadowRootOptions={mode:"open"},y[R("elementProperties")]=new Map,y[R("finalized")]=new Map,ze?.({ReactiveElement:y}),(b.reactiveElementVersions??(b.reactiveElementVersions=[])).push("2.1.2");var L=globalThis,ye=s=>s,G=L.trustedTypes,_e=G?G.createPolicy("lit-html",{createHTML:s=>s}):void 0,Ee="$lit$",$=`lit$${Math.random().toFixed(9).slice(2)}$`,Se="?"+$,je=`<${Se}>`,A=document,N=()=>A.createComment(""),I=s=>s===null||typeof s!="object"&&typeof s!="function",se=Array.isArray,Ke=s=>se(s)||typeof s?.[Symbol.iterator]=="function",X=`[ 	
-\f\r]`,D=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,be=/-->/g,$e=/>/g,w=RegExp(`>|${X}(?:([^\\s"'>=/]+)(${X}*=${X}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`,"g"),we=/'/g,xe=/"/g,Ce=/^(?:script|style|textarea|title)$/i,ne=s=>(e,...t)=>({_$litType$:s,strings:e,values:t}),p=ne(1),it=ne(2),at=ne(3),E=Symbol.for("lit-noChange"),u=Symbol.for("lit-nothing"),Ae=new WeakMap,x=A.createTreeWalker(A,129);function ke(s,e){if(!se(s)||!s.hasOwnProperty("raw"))throw Error("invalid template strings array");return _e!==void 0?_e.createHTML(e):e}var We=(s,e)=>{let t=s.length-1,o=[],r,n=e===2?"<svg>":e===3?"<math>":"",i=D;for(let l=0;l<t;l++){let a=s[l],h,c,d=-1,m=0;for(;m<a.length&&(i.lastIndex=m,c=i.exec(a),c!==null);)m=i.lastIndex,i===D?c[1]==="!--"?i=be:c[1]!==void 0?i=$e:c[2]!==void 0?(Ce.test(c[2])&&(r=RegExp("</"+c[2],"g")),i=w):c[3]!==void 0&&(i=w):i===w?c[0]===">"?(i=r??D,d=-1):c[1]===void 0?d=-2:(d=i.lastIndex-c[2].length,h=c[1],i=c[3]===void 0?w:c[3]==='"'?xe:we):i===xe||i===we?i=w:i===be||i===$e?i=D:(i=w,r=void 0);let g=i===w&&s[l+1].startsWith("/>")?" ":"";n+=i===D?a+je:d>=0?(o.push(h),a.slice(0,d)+Ee+a.slice(d)+$+g):a+$+(d===-2?l:g)}return[ke(s,n+(s[t]||"<?>")+(e===2?"</svg>":e===3?"</math>":"")),o]},M=class s{constructor({strings:e,_$litType$:t},o){let r;this.parts=[];let n=0,i=0,l=e.length-1,a=this.parts,[h,c]=We(e,t);if(this.el=s.createElement(h,o),x.currentNode=this.el.content,t===2||t===3){let d=this.el.content.firstChild;d.replaceWith(...d.childNodes)}for(;(r=x.nextNode())!==null&&a.length<l;){if(r.nodeType===1){if(r.hasAttributes())for(let d of r.getAttributeNames())if(d.endsWith(Ee)){let m=c[i++],g=r.getAttribute(d).split($),W=/([.?@])?(.*)/.exec(m);a.push({type:1,index:n,name:W[2],strings:g,ctor:W[1]==="."?ee:W[1]==="?"?te:W[1]==="@"?oe:k}),r.removeAttribute(d)}else d.startsWith($)&&(a.push({type:6,index:n}),r.removeAttribute(d));if(Ce.test(r.tagName)){let d=r.textContent.split($),m=d.length-1;if(m>0){r.textContent=G?G.emptyScript:"";for(let g=0;g<m;g++)r.append(d[g],N()),x.nextNode(),a.push({type:2,index:++n});r.append(d[m],N())}}}else if(r.nodeType===8)if(r.data===Se)a.push({type:2,index:n});else{let d=-1;for(;(d=r.data.indexOf($,d+1))!==-1;)a.push({type:7,index:n}),d+=$.length-1}n++}}static createElement(e,t){let o=A.createElement("template");return o.innerHTML=e,o}};function C(s,e,t=s,o){if(e===E)return e;let r=o!==void 0?t._$Co?.[o]:t._$Cl,n=I(e)?void 0:e._$litDirective$;return r?.constructor!==n&&(r?._$AO?.(!1),n===void 0?r=void 0:(r=new n(s),r._$AT(s,t,o)),o!==void 0?(t._$Co??(t._$Co=[]))[o]=r:t._$Cl=r),r!==void 0&&(e=C(s,r._$AS(s,e.values),r,o)),e}var Z=class{constructor(e,t){this._$AV=[],this._$AN=void 0,this._$AD=e,this._$AM=t}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(e){let{el:{content:t},parts:o}=this._$AD,r=(e?.creationScope??A).importNode(t,!0);x.currentNode=r;let n=x.nextNode(),i=0,l=0,a=o[0];for(;a!==void 0;){if(i===a.index){let h;a.type===2?h=new H(n,n.nextSibling,this,e):a.type===1?h=new a.ctor(n,a.name,a.strings,this,e):a.type===6&&(h=new re(n,this,e)),this._$AV.push(h),a=o[++l]}i!==a?.index&&(n=x.nextNode(),i++)}return x.currentNode=A,r}p(e){let t=0;for(let o of this._$AV)o!==void 0&&(o.strings!==void 0?(o._$AI(e,o,t),t+=o.strings.length-2):o._$AI(e[t])),t++}},H=class s{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(e,t,o,r){this.type=2,this._$AH=u,this._$AN=void 0,this._$AA=e,this._$AB=t,this._$AM=o,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let e=this._$AA.parentNode,t=this._$AM;return t!==void 0&&e?.nodeType===11&&(e=t.parentNode),e}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(e,t=this){e=C(this,e,t),I(e)?e===u||e==null||e===""?(this._$AH!==u&&this._$AR(),this._$AH=u):e!==this._$AH&&e!==E&&this._(e):e._$litType$!==void 0?this.$(e):e.nodeType!==void 0?this.T(e):Ke(e)?this.k(e):this._(e)}O(e){return this._$AA.parentNode.insertBefore(e,this._$AB)}T(e){this._$AH!==e&&(this._$AR(),this._$AH=this.O(e))}_(e){this._$AH!==u&&I(this._$AH)?this._$AA.nextSibling.data=e:this.T(A.createTextNode(e)),this._$AH=e}$(e){let{values:t,_$litType$:o}=e,r=typeof o=="number"?this._$AC(e):(o.el===void 0&&(o.el=M.createElement(ke(o.h,o.h[0]),this.options)),o);if(this._$AH?._$AD===r)this._$AH.p(t);else{let n=new Z(r,this),i=n.u(this.options);n.p(t),this.T(i),this._$AH=n}}_$AC(e){let t=Ae.get(e.strings);return t===void 0&&Ae.set(e.strings,t=new M(e)),t}k(e){se(this._$AH)||(this._$AH=[],this._$AR());let t=this._$AH,o,r=0;for(let n of e)r===t.length?t.push(o=new s(this.O(N()),this.O(N()),this,this.options)):o=t[r],o._$AI(n),r++;r<t.length&&(this._$AR(o&&o._$AB.nextSibling,r),t.length=r)}_$AR(e=this._$AA.nextSibling,t){for(this._$AP?.(!1,!0,t);e!==this._$AB;){let o=ye(e).nextSibling;ye(e).remove(),e=o}}setConnected(e){this._$AM===void 0&&(this._$Cv=e,this._$AP?.(e))}},k=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(e,t,o,r,n){this.type=1,this._$AH=u,this._$AN=void 0,this.element=e,this.name=t,this._$AM=r,this.options=n,o.length>2||o[0]!==""||o[1]!==""?(this._$AH=Array(o.length-1).fill(new String),this.strings=o):this._$AH=u}_$AI(e,t=this,o,r){let n=this.strings,i=!1;if(n===void 0)e=C(this,e,t,0),i=!I(e)||e!==this._$AH&&e!==E,i&&(this._$AH=e);else{let l=e,a,h;for(e=n[0],a=0;a<n.length-1;a++)h=C(this,l[o+a],t,a),h===E&&(h=this._$AH[a]),i||(i=!I(h)||h!==this._$AH[a]),h===u?e=u:e!==u&&(e+=(h??"")+n[a+1]),this._$AH[a]=h}i&&!r&&this.j(e)}j(e){e===u?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,e??"")}},ee=class extends k{constructor(){super(...arguments),this.type=3}j(e){this.element[this.name]=e===u?void 0:e}},te=class extends k{constructor(){super(...arguments),this.type=4}j(e){this.element.toggleAttribute(this.name,!!e&&e!==u)}},oe=class extends k{constructor(e,t,o,r,n){super(e,t,o,r,n),this.type=5}_$AI(e,t=this){if((e=C(this,e,t,0)??u)===E)return;let o=this._$AH,r=e===u&&o!==u||e.capture!==o.capture||e.once!==o.once||e.passive!==o.passive,n=e!==u&&(o===u||r);r&&this.element.removeEventListener(this.name,this,o),n&&this.element.addEventListener(this.name,this,e),this._$AH=e}handleEvent(e){typeof this._$AH=="function"?this._$AH.call(this.options?.host??this.element,e):this._$AH.handleEvent(e)}},re=class{constructor(e,t,o){this.element=e,this.type=6,this._$AN=void 0,this._$AM=t,this.options=o}get _$AU(){return this._$AM._$AU}_$AI(e){C(this,e)}};var Be=L.litHtmlPolyfillSupport;Be?.(M,H),(L.litHtmlVersions??(L.litHtmlVersions=[])).push("3.3.3");var Pe=(s,e,t)=>{let o=t?.renderBefore??e,r=o._$litPart$;if(r===void 0){let n=t?.renderBefore??null;o._$litPart$=r=new H(e.insertBefore(N(),n),n,void 0,t??{})}return r._$AI(s),r};var U=globalThis,f=class extends y{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){var t;let e=super.createRenderRoot();return(t=this.renderOptions).renderBefore??(t.renderBefore=e.firstChild),e}update(e){let t=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(e),this._$Do=Pe(t,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return E}};f._$litElement$=!0,f.finalized=!0,U.litElementHydrateSupport?.({LitElement:f});var Fe=U.litElementPolyfillSupport;Fe?.({LitElement:f});(U.litElementVersions??(U.litElementVersions=[])).push("4.2.2");var Ge=["morning","evening","all_day"];function qe(s,e){let t=s.states[e];if(!t)return null;let o=t.attributes,r=Array.isArray(o.scheduled_days)?o.scheduled_days.filter(a=>typeof a=="string"):[],n=Ge.includes(o.time_of_day)?o.time_of_day:"all_day",i=typeof o.chore_name=="string"?o.chore_name:null,l=o.friendly_name??e;return{entityId:e,name:i??l,days:r,timeOfDay:n,scheduledToday:r.includes(de()),done:t.state==="on",lastDone:typeof o.last_done_date=="string"?o.last_done_date:null}}function ie(s){let e=[];return s.scheduledToday||e.push("Not scheduled today"),e.push(`Scheduled: ${he(s.days)}`),s.done?e.push("Done today ✓"):s.lastDone?e.push(`Last done: ${s.lastDone}`):e.push("Not done yet"),e.join(`
-`)}function Ye(s){return Array.isArray(s)?s.some(e=>Array.isArray(e)&&e[0]===O):!1}function Qe(s,e){let t=e.trim().toLocaleLowerCase(),r=Object.values(s.states).find(n=>{if(!n.entity_id.startsWith("person."))return!1;let i=n.attributes.friendly_name;return typeof i=="string"&&i.trim().toLocaleLowerCase()===t})?.attributes.entity_picture;return typeof r=="string"?r:void 0}function ae(s,e){let t=Object.values(s.devices??{}).filter(n=>Ye(n.identifiers)),o=new Map;for(let[n,i]of Object.entries(s.entities??{})){if(!n.startsWith("switch.")||!i.device_id||i.disabled_by||i.hidden_by)continue;let l=o.get(i.device_id)??[];l.push(n),o.set(i.device_id,l)}let r=t.map(n=>{let i=n.name_by_user||n.name||"Unknown person",l=[];for(let c of o.get(n.id)??[]){let d=qe(s,c);d&&l.push(d)}let a=l.filter(c=>c.scheduledToday),h=Object.entries(s.entities??{}).reduce((c,[d,m])=>{if(c||!d.startsWith("binary_sensor.")||m.device_id!==n.id)return c;let g=s.states[d]?.attributes.todo_entity;return typeof g=="string"&&g.startsWith("todo.")?g:void 0},void 0);return{deviceId:n.id,name:i,avatarUrl:Qe(s,i),todoEntity:h,chores:l,todaysChores:a,doneCount:a.filter(c=>c.done).length}});if(e&&e.length>0){let n=e.map(i=>i.trim().toLowerCase());r=r.filter(i=>n.includes(i.name.toLowerCase()))}return r}var _={ocean:{label:"Ocean",accent:"#287c8e"},rose:{label:"Rose",accent:"#b54769"},sunshine:{label:"Sunshine",accent:"#a16a00"},violet:{label:"Violet",accent:"#7350a3"},forest:{label:"Forest",accent:"#397657"},sky:{label:"Sky",accent:"#366db1"}},Oe=[{value:"auto",label:"Automatic"},...Object.entries(_).map(([s,e])=>({value:s,label:e.label}))];function P(s){return typeof s=="string"&&s in _}function q(s){let e=Object.keys(_);return e[s%e.length]}var Je="custom:routine-chores-card",Xe=1e4;async function Ze(){if(customElements.get("ha-form"))return;let s=customElements.get("hui-tile-card");try{await s?.getConfigElement?.()}catch{}await Promise.race([customElements.whenDefined("ha-form"),new Promise(e=>setTimeout(e,Xe))])}async function Te(){return await Ze(),document.createElement("routine-chores-card-editor")}var et={title:"Title",layout:"Layout",hide_unscheduled:"Hide chores not scheduled today",persons:"Persons shown"},V=class extends f{constructor(){super(...arguments);this._computeLabel=t=>{let o=this._personColorFields().find(({field:r})=>r===t.name);return o?`${o.personName} color palette`:et[t.name]??t.name}}setConfig(t){this._config=t,this.requestUpdate()}_schema(){return[{name:"title",selector:{text:{}}},{name:"layout",selector:{select:{options:[{value:"people",label:"People"},{value:"routine",label:"Routine dashboard"}]}}},{name:"hide_unscheduled",selector:{boolean:{}}},{name:"persons",selector:{select:{multiple:!0,options:this._personOptions()}}},...this._personColorFields().map(({field:t})=>({name:t,selector:{select:{options:Oe}}}))]}_personColorFields(){return this._personOptions().map((t,o)=>({field:`person_color_${o}`,personName:t.value}))}_personOptions(){return this.hass?.devices?Object.values(this.hass.devices).filter(t=>(t.identifiers??[]).some(o=>Array.isArray(o)&&o[0]===O)).map(t=>{let o=t.name_by_user||t.name||t.id;return{value:o,label:o}}).sort((t,o)=>t.label.localeCompare(o.label)):[]}get _formValue(){let t=this._config??{},o={title:typeof t.title=="string"?t.title:"",layout:t.layout==="routine"?"routine":"people",hide_unscheduled:t.hide_unscheduled===!0,persons:Array.isArray(t.persons)?t.persons:[]};for(let{field:r,personName:n}of this._personColorFields()){let i=t.person_colors?.[n];o[r]=P(i)?i:"auto"}return o}_valueChanged(t){t.stopPropagation();let r=t.detail?.value??{},n={type:Je};typeof r.title=="string"&&r.title.trim()!==""&&(n.title=r.title.trim()),r.layout==="routine"&&(n.layout="routine"),r.hide_unscheduled===!0&&(n.hide_unscheduled=!0),Array.isArray(r.persons)&&r.persons.length>0&&(n.persons=r.persons.map(String));let i=this._personColorFields(),l=new Set(i.map(({personName:h})=>h)),a={};for(let[h,c]of Object.entries(this._config?.person_colors??{}))!l.has(h)&&P(c)&&(a[h]=c);for(let{field:h,personName:c}of i){let d=r[h];P(d)&&(a[c]=d)}Object.keys(a).length>0&&(n.person_colors=a),this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:n},bubbles:!0,composed:!0}))}render(){return this._config?p`
+var P="routine_chores",fe=["mon","tue","wed","thu","fri","sat","sun"],Ve={mon:"Mon",tue:"Tue",wed:"Wed",thu:"Thu",fri:"Fri",sat:"Sat",sun:"Sun"};function ve(n=new Date){return fe[(n.getDay()+6)%7]}function _e(n){let t=n.filter(e=>fe.includes(e));return t.length===0?"Not scheduled":t.length===7?"Every day":t.length===2&&t.includes("sat")&&t.includes("sun")?"Weekends":t.length===5&&!t.includes("sat")&&!t.includes("sun")?"Weekdays":t.map(e=>Ve[e]).join(", ")}var Z=globalThis,J=Z.ShadowRoot&&(Z.ShadyCSS===void 0||Z.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,se=Symbol(),ye=new WeakMap,R=class{constructor(t,e,o){if(this._$cssResult$=!0,o!==se)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o,e=this.t;if(J&&t===void 0){let o=e!==void 0&&e.length===1;o&&(t=ye.get(e)),t===void 0&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),o&&ye.set(e,t))}return t}toString(){return this.cssText}},be=n=>new R(typeof n=="string"?n:n+"",void 0,se),f=(n,...t)=>{let e=n.length===1?n[0]:t.reduce((o,r,s)=>o+(i=>{if(i._$cssResult$===!0)return i.cssText;if(typeof i=="number")return i;throw Error("Value passed to 'css' function must be a 'css' function result: "+i+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(r)+n[s+1],n[0]);return new R(e,n,se)},$e=(n,t)=>{if(J)n.adoptedStyleSheets=t.map(e=>e instanceof CSSStyleSheet?e:e.styleSheet);else for(let e of t){let o=document.createElement("style"),r=Z.litNonce;r!==void 0&&o.setAttribute("nonce",r),o.textContent=e.cssText,n.appendChild(o)}},ne=J?n=>n:n=>n instanceof CSSStyleSheet?(t=>{let e="";for(let o of t.cssRules)e+=o.cssText;return be(e)})(n):n;var{is:je,defineProperty:Fe,getOwnPropertyDescriptor:Be,getOwnPropertyNames:We,getOwnPropertySymbols:Ke,getPrototypeOf:Ge}=Object,$=globalThis,xe=$.trustedTypes,qe=xe?xe.emptyScript:"",Ye=$.reactiveElementPolyfillSupport,M=(n,t)=>n,ie={toAttribute(n,t){switch(t){case Boolean:n=n?qe:null;break;case Object:case Array:n=n==null?n:JSON.stringify(n)}return n},fromAttribute(n,t){let e=n;switch(t){case Boolean:e=n!==null;break;case Number:e=n===null?null:Number(n);break;case Object:case Array:try{e=JSON.parse(n)}catch{e=null}}return e}},Ce=(n,t)=>!je(n,t),we={attribute:!0,type:String,converter:ie,reflect:!1,useDefault:!1,hasChanged:Ce};Symbol.metadata??(Symbol.metadata=Symbol("metadata")),$.litPropertyMetadata??($.litPropertyMetadata=new WeakMap);var b=class extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??(this.l=[])).push(t)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,e=we){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(t)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(t,e),!e.noAccessor){let o=Symbol(),r=this.getPropertyDescriptor(t,o,e);r!==void 0&&Fe(this.prototype,t,r)}}static getPropertyDescriptor(t,e,o){let{get:r,set:s}=Be(this.prototype,t)??{get(){return this[e]},set(i){this[e]=i}};return{get:r,set(i){let c=r?.call(this);s?.call(this,i),this.requestUpdate(t,c,o)},configurable:!0,enumerable:!0}}static getPropertyOptions(t){return this.elementProperties.get(t)??we}static _$Ei(){if(this.hasOwnProperty(M("elementProperties")))return;let t=Ge(this);t.finalize(),t.l!==void 0&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties)}static finalize(){if(this.hasOwnProperty(M("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(M("properties"))){let e=this.properties,o=[...We(e),...Ke(e)];for(let r of o)this.createProperty(r,e[r])}let t=this[Symbol.metadata];if(t!==null){let e=litPropertyMetadata.get(t);if(e!==void 0)for(let[o,r]of e)this.elementProperties.set(o,r)}this._$Eh=new Map;for(let[e,o]of this.elementProperties){let r=this._$Eu(e,o);r!==void 0&&this._$Eh.set(r,e)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(t){let e=[];if(Array.isArray(t)){let o=new Set(t.flat(1/0).reverse());for(let r of o)e.unshift(ne(r))}else t!==void 0&&e.push(ne(t));return e}static _$Eu(t,e){let o=e.attribute;return o===!1?void 0:typeof o=="string"?o:typeof t=="string"?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this))}addController(t){(this._$EO??(this._$EO=new Set)).add(t),this.renderRoot!==void 0&&this.isConnected&&t.hostConnected?.()}removeController(t){this._$EO?.delete(t)}_$E_(){let t=new Map,e=this.constructor.elementProperties;for(let o of e.keys())this.hasOwnProperty(o)&&(t.set(o,this[o]),delete this[o]);t.size>0&&(this._$Ep=t)}createRenderRoot(){let t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return $e(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??(this.renderRoot=this.createRenderRoot()),this.enableUpdating(!0),this._$EO?.forEach(t=>t.hostConnected?.())}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.())}attributeChangedCallback(t,e,o){this._$AK(t,o)}_$ET(t,e){let o=this.constructor.elementProperties.get(t),r=this.constructor._$Eu(t,o);if(r!==void 0&&o.reflect===!0){let s=(o.converter?.toAttribute!==void 0?o.converter:ie).toAttribute(e,o.type);this._$Em=t,s==null?this.removeAttribute(r):this.setAttribute(r,s),this._$Em=null}}_$AK(t,e){let o=this.constructor,r=o._$Eh.get(t);if(r!==void 0&&this._$Em!==r){let s=o.getPropertyOptions(r),i=typeof s.converter=="function"?{fromAttribute:s.converter}:s.converter?.fromAttribute!==void 0?s.converter:ie;this._$Em=r;let c=i.fromAttribute(e,s.type);this[r]=c??this._$Ej?.get(r)??c,this._$Em=null}}requestUpdate(t,e,o,r=!1,s){if(t!==void 0){let i=this.constructor;if(r===!1&&(s=this[t]),o??(o=i.getPropertyOptions(t)),!((o.hasChanged??Ce)(s,e)||o.useDefault&&o.reflect&&s===this._$Ej?.get(t)&&!this.hasAttribute(i._$Eu(t,o))))return;this.C(t,e,o)}this.isUpdatePending===!1&&(this._$ES=this._$EP())}C(t,e,{useDefault:o,reflect:r,wrapped:s},i){o&&!(this._$Ej??(this._$Ej=new Map)).has(t)&&(this._$Ej.set(t,i??e??this[t]),s!==!0||i!==void 0)||(this._$AL.has(t)||(this.hasUpdated||o||(e=void 0),this._$AL.set(t,e)),r===!0&&this._$Em!==t&&(this._$Eq??(this._$Eq=new Set)).add(t))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(e){Promise.reject(e)}let t=this.scheduleUpdate();return t!=null&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??(this.renderRoot=this.createRenderRoot()),this._$Ep){for(let[r,s]of this._$Ep)this[r]=s;this._$Ep=void 0}let o=this.constructor.elementProperties;if(o.size>0)for(let[r,s]of o){let{wrapped:i}=s,c=this[r];i!==!0||this._$AL.has(r)||c===void 0||this.C(r,void 0,s,c)}}let t=!1,e=this._$AL;try{t=this.shouldUpdate(e),t?(this.willUpdate(e),this._$EO?.forEach(o=>o.hostUpdate?.()),this.update(e)):this._$EM()}catch(o){throw t=!1,this._$EM(),o}t&&this._$AE(e)}willUpdate(t){}_$AE(t){this._$EO?.forEach(e=>e.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(t)),this.updated(t)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return!0}update(t){this._$Eq&&(this._$Eq=this._$Eq.forEach(e=>this._$ET(e,this[e]))),this._$EM()}updated(t){}firstUpdated(t){}};b.elementStyles=[],b.shadowRootOptions={mode:"open"},b[M("elementProperties")]=new Map,b[M("finalized")]=new Map,Ye?.({ReactiveElement:b}),($.reactiveElementVersions??($.reactiveElementVersions=[])).push("2.1.2");var N=globalThis,Se=n=>n,X=N.trustedTypes,Ee=X?X.createPolicy("lit-html",{createHTML:n=>n}):void 0,Ie="$lit$",x=`lit$${Math.random().toFixed(9).slice(2)}$`,Le="?"+x,Qe=`<${Le}>`,E=document,H=()=>E.createComment(""),U=n=>n===null||typeof n!="object"&&typeof n!="function",ue=Array.isArray,Ze=n=>ue(n)||typeof n?.[Symbol.iterator]=="function",ae=`[ 	
+\f\r]`,D=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,Ae=/-->/g,ke=/>/g,C=RegExp(`>|${ae}(?:([^\\s"'>=/]+)(${ae}*=${ae}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`,"g"),Pe=/'/g,Te=/"/g,Re=/^(?:script|style|textarea|title)$/i,me=n=>(t,...e)=>({_$litType$:n,strings:t,values:e}),d=me(1),ft=me(2),vt=me(3),A=Symbol.for("lit-noChange"),p=Symbol.for("lit-nothing"),Oe=new WeakMap,S=E.createTreeWalker(E,129);function Me(n,t){if(!ue(n)||!n.hasOwnProperty("raw"))throw Error("invalid template strings array");return Ee!==void 0?Ee.createHTML(t):t}var Je=(n,t)=>{let e=n.length-1,o=[],r,s=t===2?"<svg>":t===3?"<math>":"",i=D;for(let c=0;c<e;c++){let a=n[c],l,h,u=-1,g=0;for(;g<a.length&&(i.lastIndex=g,h=i.exec(a),h!==null);)g=i.lastIndex,i===D?h[1]==="!--"?i=Ae:h[1]!==void 0?i=ke:h[2]!==void 0?(Re.test(h[2])&&(r=RegExp("</"+h[2],"g")),i=C):h[3]!==void 0&&(i=C):i===C?h[0]===">"?(i=r??D,u=-1):h[1]===void 0?u=-2:(u=i.lastIndex-h[2].length,l=h[1],i=h[3]===void 0?C:h[3]==='"'?Te:Pe):i===Te||i===Pe?i=C:i===Ae||i===ke?i=D:(i=C,r=void 0);let y=i===C&&n[c+1].startsWith("/>")?" ":"";s+=i===D?a+Qe:u>=0?(o.push(l),a.slice(0,u)+Ie+a.slice(u)+x+y):a+x+(u===-2?c:y)}return[Me(n,s+(n[e]||"<?>")+(t===2?"</svg>":t===3?"</math>":"")),o]},z=class n{constructor({strings:t,_$litType$:e},o){let r;this.parts=[];let s=0,i=0,c=t.length-1,a=this.parts,[l,h]=Je(t,e);if(this.el=n.createElement(l,o),S.currentNode=this.el.content,e===2||e===3){let u=this.el.content.firstChild;u.replaceWith(...u.childNodes)}for(;(r=S.nextNode())!==null&&a.length<c;){if(r.nodeType===1){if(r.hasAttributes())for(let u of r.getAttributeNames())if(u.endsWith(Ie)){let g=h[i++],y=r.getAttribute(u).split(x),w=/([.?@])?(.*)/.exec(g);a.push({type:1,index:s,name:w[2],strings:y,ctor:w[1]==="."?de:w[1]==="?"?le:w[1]==="@"?pe:O}),r.removeAttribute(u)}else u.startsWith(x)&&(a.push({type:6,index:s}),r.removeAttribute(u));if(Re.test(r.tagName)){let u=r.textContent.split(x),g=u.length-1;if(g>0){r.textContent=X?X.emptyScript:"";for(let y=0;y<g;y++)r.append(u[y],H()),S.nextNode(),a.push({type:2,index:++s});r.append(u[g],H())}}}else if(r.nodeType===8)if(r.data===Le)a.push({type:2,index:s});else{let u=-1;for(;(u=r.data.indexOf(x,u+1))!==-1;)a.push({type:7,index:s}),u+=x.length-1}s++}}static createElement(t,e){let o=E.createElement("template");return o.innerHTML=t,o}};function T(n,t,e=n,o){if(t===A)return t;let r=o!==void 0?e._$Co?.[o]:e._$Cl,s=U(t)?void 0:t._$litDirective$;return r?.constructor!==s&&(r?._$AO?.(!1),s===void 0?r=void 0:(r=new s(n),r._$AT(n,e,o)),o!==void 0?(e._$Co??(e._$Co=[]))[o]=r:e._$Cl=r),r!==void 0&&(t=T(n,r._$AS(n,t.values),r,o)),t}var ce=class{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){let{el:{content:e},parts:o}=this._$AD,r=(t?.creationScope??E).importNode(e,!0);S.currentNode=r;let s=S.nextNode(),i=0,c=0,a=o[0];for(;a!==void 0;){if(i===a.index){let l;a.type===2?l=new V(s,s.nextSibling,this,t):a.type===1?l=new a.ctor(s,a.name,a.strings,this,t):a.type===6&&(l=new he(s,this,t)),this._$AV.push(l),a=o[++c]}i!==a?.index&&(s=S.nextNode(),i++)}return S.currentNode=E,r}p(t){let e=0;for(let o of this._$AV)o!==void 0&&(o.strings!==void 0?(o._$AI(t,o,e),e+=o.strings.length-2):o._$AI(t[e])),e++}},V=class n{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,o,r){this.type=2,this._$AH=p,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=o,this.options=r,this._$Cv=r?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode,e=this._$AM;return e!==void 0&&t?.nodeType===11&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=T(this,t,e),U(t)?t===p||t==null||t===""?(this._$AH!==p&&this._$AR(),this._$AH=p):t!==this._$AH&&t!==A&&this._(t):t._$litType$!==void 0?this.$(t):t.nodeType!==void 0?this.T(t):Ze(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==p&&U(this._$AH)?this._$AA.nextSibling.data=t:this.T(E.createTextNode(t)),this._$AH=t}$(t){let{values:e,_$litType$:o}=t,r=typeof o=="number"?this._$AC(t):(o.el===void 0&&(o.el=z.createElement(Me(o.h,o.h[0]),this.options)),o);if(this._$AH?._$AD===r)this._$AH.p(e);else{let s=new ce(r,this),i=s.u(this.options);s.p(e),this.T(i),this._$AH=s}}_$AC(t){let e=Oe.get(t.strings);return e===void 0&&Oe.set(t.strings,e=new z(t)),e}k(t){ue(this._$AH)||(this._$AH=[],this._$AR());let e=this._$AH,o,r=0;for(let s of t)r===e.length?e.push(o=new n(this.O(H()),this.O(H()),this,this.options)):o=e[r],o._$AI(s),r++;r<e.length&&(this._$AR(o&&o._$AB.nextSibling,r),e.length=r)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){let o=Se(t).nextSibling;Se(t).remove(),t=o}}setConnected(t){this._$AM===void 0&&(this._$Cv=t,this._$AP?.(t))}},O=class{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,o,r,s){this.type=1,this._$AH=p,this._$AN=void 0,this.element=t,this.name=e,this._$AM=r,this.options=s,o.length>2||o[0]!==""||o[1]!==""?(this._$AH=Array(o.length-1).fill(new String),this.strings=o):this._$AH=p}_$AI(t,e=this,o,r){let s=this.strings,i=!1;if(s===void 0)t=T(this,t,e,0),i=!U(t)||t!==this._$AH&&t!==A,i&&(this._$AH=t);else{let c=t,a,l;for(t=s[0],a=0;a<s.length-1;a++)l=T(this,c[o+a],e,a),l===A&&(l=this._$AH[a]),i||(i=!U(l)||l!==this._$AH[a]),l===p?t=p:t!==p&&(t+=(l??"")+s[a+1]),this._$AH[a]=l}i&&!r&&this.j(t)}j(t){t===p?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}},de=class extends O{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===p?void 0:t}},le=class extends O{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==p)}},pe=class extends O{constructor(t,e,o,r,s){super(t,e,o,r,s),this.type=5}_$AI(t,e=this){if((t=T(this,t,e,0)??p)===A)return;let o=this._$AH,r=t===p&&o!==p||t.capture!==o.capture||t.once!==o.once||t.passive!==o.passive,s=t!==p&&(o===p||r);r&&this.element.removeEventListener(this.name,this,o),s&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){typeof this._$AH=="function"?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}},he=class{constructor(t,e,o){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=o}get _$AU(){return this._$AM._$AU}_$AI(t){T(this,t)}};var Xe=N.litHtmlPolyfillSupport;Xe?.(z,V),(N.litHtmlVersions??(N.litHtmlVersions=[])).push("3.3.3");var De=(n,t,e)=>{let o=e?.renderBefore??t,r=o._$litPart$;if(r===void 0){let s=e?.renderBefore??null;o._$litPart$=r=new V(t.insertBefore(H(),s),s,void 0,e??{})}return r._$AI(n),r};var j=globalThis,m=class extends b{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){var e;let t=super.createRenderRoot();return(e=this.renderOptions).renderBefore??(e.renderBefore=t.firstChild),t}update(t){let e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=De(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return A}};m._$litElement$=!0,m.finalized=!0,j.litElementHydrateSupport?.({LitElement:m});var et=j.litElementPolyfillSupport;et?.({LitElement:m});(j.litElementVersions??(j.litElementVersions=[])).push("4.2.2");var tt=["morning","evening","all_day"];function ot(n,t){let e=n.states[t];if(!e)return null;let o=e.attributes,r=Array.isArray(o.scheduled_days)?o.scheduled_days.filter(a=>typeof a=="string"):[],s=tt.includes(o.time_of_day)?o.time_of_day:"all_day",i=typeof o.chore_name=="string"?o.chore_name:null,c=o.friendly_name??t;return{entityId:t,name:i??c,days:r,timeOfDay:s,scheduledToday:r.includes(ve()),done:e.state==="on",lastDone:typeof o.last_done_date=="string"?o.last_done_date:null}}function ge(n){let t=[];return n.scheduledToday||t.push("Not scheduled today"),t.push(`Scheduled: ${_e(n.days)}`),n.done?t.push("Done today ✓"):n.lastDone?t.push(`Last done: ${n.lastDone}`):t.push("Not done yet"),t.join(`
+`)}function rt(n){return Array.isArray(n)?n.some(t=>Array.isArray(t)&&t[0]===P):!1}function st(n,t){let e=t.trim().toLocaleLowerCase(),r=Object.values(n.states).find(s=>{if(!s.entity_id.startsWith("person."))return!1;let i=s.attributes.friendly_name;return typeof i=="string"&&i.trim().toLocaleLowerCase()===e})?.attributes.entity_picture;return typeof r=="string"?r:void 0}function F(n,t){let e=Object.values(n.devices??{}).filter(s=>rt(s.identifiers)),o=new Map;for(let[s,i]of Object.entries(n.entities??{})){if(!s.startsWith("switch.")||!i.device_id||i.disabled_by||i.hidden_by)continue;let c=o.get(i.device_id)??[];c.push(s),o.set(i.device_id,c)}let r=e.map(s=>{let i=s.name_by_user||s.name||"Unknown person",c=s.identifiers?.find(_=>_[0]===P)?.[1]??s.id,a=[];for(let _ of o.get(s.id)??[]){let L=ot(n,_);L&&a.push(L)}let l=a.filter(_=>_.scheduledToday),h=Object.entries(n.entities??{}).reduce((_,[L,ze])=>{if(_||!L.startsWith("binary_sensor.")||ze.device_id!==s.id)return _;let re=n.states[L]?.attributes.todo_entity;return typeof re=="string"&&re.startsWith("todo.")?re:void 0},void 0),u=Object.entries(n.entities??{}).find(([,_])=>_.device_id===s.id&&_.unique_id===`${c}:coins`)?.[0],g=u?n.states[u]:void 0,y=typeof g?.attributes.person_id=="string"?g.attributes.person_id:void 0,w=g?Number(g.state):Number.NaN;return{deviceId:s.id,entryId:c,coinEntityId:u,coinAccountId:y,coinBalance:Number.isFinite(w)?w:void 0,name:i,avatarUrl:st(n,i),todoEntity:h,chores:a,todaysChores:l,doneCount:l.filter(_=>_.done).length}});if(t&&t.length>0){let s=t.map(i=>i.trim().toLowerCase());r=r.filter(i=>s.includes(i.name.toLowerCase()))}return r}var v={ocean:{label:"Ocean",accent:"#287c8e"},rose:{label:"Rose",accent:"#b54769"},sunshine:{label:"Sunshine",accent:"#a16a00"},violet:{label:"Violet",accent:"#7350a3"},forest:{label:"Forest",accent:"#397657"},sky:{label:"Sky",accent:"#366db1"}},Ne=[{value:"auto",label:"Automatic"},...Object.entries(v).map(([n,t])=>({value:n,label:t.label}))];function B(n){return typeof n=="string"&&n in v}function W(n){let t=Object.keys(v);return t[n%t.length]}function ee(n,t={}){let e=new Map;return n.forEach((o,r)=>{let s=t[o.name];e.set(o.deviceId,B(s)?s:W(r))}),e}var nt="custom:routine-chores-card",it="custom:routine-chores-ledger-card",at=1e4;async function ct(){if(customElements.get("ha-form"))return;let n=customElements.get("hui-tile-card");try{await n?.getConfigElement?.()}catch{}await Promise.race([customElements.whenDefined("ha-form"),new Promise(t=>setTimeout(t,at))])}async function te(n="routine"){await ct();let t=document.createElement("routine-chores-card-editor");return t.cardMode=n,t}var dt={title:"Title",layout:"Layout",hide_unscheduled:"Hide chores not scheduled today",persons:"Persons shown",page_size:"Transactions per page"},K=class extends m{constructor(){super(...arguments);this.cardMode="routine";this._computeLabel=e=>{let o=this._personColorFields().find(({field:r})=>r===e.name);return o?`${o.personName} color palette`:dt[e.name]??e.name}}setConfig(e){this._config=e,this.requestUpdate()}_schema(){let e=[{name:"title",selector:{text:{}}}];return this.cardMode==="routine"?e.push({name:"layout",selector:{select:{options:[{value:"people",label:"People"},{value:"routine",label:"Routine dashboard"}]}}},{name:"hide_unscheduled",selector:{boolean:{}}}):e.push({name:"page_size",selector:{number:{min:1,max:100,step:1,mode:"box"}}}),e.push({name:"persons",selector:{select:{multiple:!0,options:this._personOptions()}}},...this._personColorFields().map(({field:o})=>({name:o,selector:{select:{options:Ne}}}))),e}_personColorFields(){return this._personOptions().map((e,o)=>({field:`person_color_${o}`,personName:e.value}))}_personOptions(){return this.hass?.devices?Object.values(this.hass.devices).filter(e=>(e.identifiers??[]).some(o=>Array.isArray(o)&&o[0]===P)).map(e=>{let o=e.name_by_user||e.name||e.id;return{value:o,label:o}}).sort((e,o)=>e.label.localeCompare(o.label)):[]}get _formValue(){let e=this._config,o={title:typeof e?.title=="string"?e.title:"",persons:Array.isArray(e?.persons)?e.persons:[]};if(this.cardMode==="routine"){let r=e;o.layout=r?.layout==="routine"?"routine":"people",o.hide_unscheduled=r?.hide_unscheduled===!0}else{let r=e;o.page_size=r?.page_size??20}for(let{field:r,personName:s}of this._personColorFields()){let i=e?.person_colors?.[s];o[r]=B(i)?i:"auto"}return o}_valueChanged(e){e.stopPropagation();let r=e.detail?.value??{},s={type:this.cardMode==="routine"?nt:it};if(typeof r.title=="string"&&r.title.trim()!==""&&(s.title=r.title.trim()),this.cardMode==="routine"){let l=s;r.layout==="routine"&&(l.layout="routine"),r.hide_unscheduled===!0&&(l.hide_unscheduled=!0)}else typeof r.page_size=="number"&&r.page_size!==20&&(s.page_size=r.page_size);Array.isArray(r.persons)&&r.persons.length>0&&(s.persons=r.persons.map(String));let i=this._personColorFields(),c=new Set(i.map(({personName:l})=>l)),a={};for(let[l,h]of Object.entries(this._config?.person_colors??{}))!c.has(l)&&B(h)&&(a[l]=h);for(let{field:l,personName:h}of i){let u=r[l];B(u)&&(a[h]=u)}Object.keys(a).length>0&&(s.person_colors=a),this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:s},bubbles:!0,composed:!0}))}render(){return this._config?d`
       <ha-form
         .hass=${this.hass}
         .data=${this._formValue}
@@ -9,23 +9,23 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
         .computeLabel=${this._computeLabel}
         @value-changed=${this._valueChanged}
       ></ha-form>
-    `:u}};V.properties={hass:{attribute:!1}},V.styles=v`
+    `:p}};K.properties={hass:{attribute:!1},cardMode:{attribute:!1}},K.styles=f`
     :host {
       display: block;
     }
-  `;customElements.get("routine-chores-card-editor")||customElements.define("routine-chores-card-editor",V);var z=class extends f{constructor(){super(...arguments);this.mode="chip"}_toggle(){let t=this.chore;if(!this.hass||!t||!t.scheduledToday)return;let o=t.done?"turn_off":"turn_on";this.hass.callService("switch",o,{entity_id:t.entityId})}render(){let t=this.chore;if(!t)return u;let o=[this.mode,t.done?"done":"",t.scheduledToday?"":"unscheduled"].filter(Boolean).join(" ");return p`
+  `;customElements.get("routine-chores-card-editor")||customElements.define("routine-chores-card-editor",K);var G=class extends m{constructor(){super(...arguments);this.mode="chip"}_toggle(){let e=this.chore;if(!this.hass||!e||!e.scheduledToday)return;let o=e.done?"turn_off":"turn_on";this.hass.callService("switch",o,{entity_id:e.entityId})}render(){let e=this.chore;if(!e)return p;let o=[this.mode,e.done?"done":"",e.scheduledToday?"":"unscheduled"].filter(Boolean).join(" ");return d`
       <button
         class=${o}
         @click=${this._toggle}
-        ?disabled=${!t.scheduledToday}
-        aria-pressed=${t.done}
-        aria-label=${`${t.name}: ${ie(t)}`}
+        ?disabled=${!e.scheduledToday}
+        aria-pressed=${e.done}
+        aria-label=${`${e.name}: ${ge(e)}`}
       >
-        ${this.mode==="row"?p`<span class="check" aria-hidden="true">${t.done?"✓":u}</span>`:p`<span class="dot"></span>`}
-        <span class="label">${t.name}</span>
+        ${this.mode==="row"?d`<span class="check" aria-hidden="true">${e.done?"✓":p}</span>`:d`<span class="dot"></span>`}
+        <span class="label">${e.name}</span>
       </button>
-      <span class="tip" role="tooltip">${ie(t)}</span>
-    `}};z.properties={hass:{attribute:!1},chore:{attribute:!1},mode:{type:String}},z.styles=v`
+      <span class="tip" role="tooltip">${ge(e)}</span>
+    `}};G.properties={hass:{attribute:!1},chore:{attribute:!1},mode:{type:String}},G.styles=f`
     :host {
       display: inline-block;
       position: relative;
@@ -188,21 +188,21 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
     :host(:focus-within) .tip {
       display: block;
     }
-  `;customElements.get("rc-chore-chip")||customElements.define("rc-chore-chip",z);var j=class extends f{constructor(){super(...arguments);this.hideUnscheduled=!1;this.colorScheme="ocean"}render(){let t=this.person;if(!t)return u;let o=this.hideUnscheduled?t.chores.filter(i=>i.scheduledToday):t.chores,r=_[this.colorScheme]??_.ocean,n=u;return t.todaysChores.length===0?n=p`<span class="progress">Nothing scheduled today</span>`:t.doneCount===t.todaysChores.length?n=p`<span class="progress complete">All done ✓</span>`:n=p`<span class="progress">${t.doneCount} of ${t.todaysChores.length} done</span>`,p`
+  `;customElements.get("rc-chore-chip")||customElements.define("rc-chore-chip",G);var q=class extends m{constructor(){super(...arguments);this.hideUnscheduled=!1;this.colorScheme="ocean"}render(){let e=this.person;if(!e)return p;let o=this.hideUnscheduled?e.chores.filter(i=>i.scheduledToday):e.chores,r=v[this.colorScheme]??v.ocean,s=p;return e.todaysChores.length===0?s=d`<span class="progress">Nothing scheduled today</span>`:e.doneCount===e.todaysChores.length?s=d`<span class="progress complete">All done ✓</span>`:s=d`<span class="progress">${e.doneCount} of ${e.todaysChores.length} done</span>`,d`
       <div class="person" style=${`--person-accent: ${r.accent}`}>
         <header>
-          <span class="name">${t.name}</span>
-          ${n}
+          <span class="name">${e.name}</span>
+          ${s}
         </header>
-        ${o.length>0?p`
+        ${o.length>0?d`
               <div class="chips">
-                ${o.map(i=>p`
+                ${o.map(i=>d`
                     <rc-chore-chip .hass=${this.hass} .chore=${i}></rc-chore-chip>
                   `)}
               </div>
-            `:p`<div class="empty">No chores to show today</div>`}
+            `:d`<div class="empty">No chores to show today</div>`}
       </div>
-    `}};j.properties={hass:{attribute:!1},person:{attribute:!1},hideUnscheduled:{type:Boolean},colorScheme:{type:String}},j.styles=v`
+    `}};q.properties={hass:{attribute:!1},person:{attribute:!1},hideUnscheduled:{type:Boolean},colorScheme:{type:String}},q.styles=f`
     :host {
       display: block;
     }
@@ -249,7 +249,111 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
       font-size: 0.9em;
       font-style: italic;
     }
-  `;customElements.get("rc-person-widget")||customElements.define("rc-person-widget",j);var Re=[{key:"morning",label:"Morning",icon:"☀️"},{key:"evening",label:"Evening",icon:"🌙"},{key:"all_day",label:"All Day",icon:"✨"}],K=class extends f{constructor(){super(...arguments);this.people=[];this.personColorSchemes=new Map;this._selectedPersonId="all";this._activeGroup=null;this._todoItems=new Map;this._todoLoading=new Set;this._todoErrors=new Map;this._todoVersions=new Map;this._todoPendingActions=new Set;this._todoQueuedRefresh=new Set}_dateLabel(){return new Intl.DateTimeFormat(void 0,{month:"short",day:"numeric"}).format(new Date)}_allSelected(){return this._selectedPersonId==="all"||!this.people.some(t=>t.deviceId===this._selectedPersonId)}_selectedPeople(){if(this._allSelected())return this.people;let t=this.people.find(o=>o.deviceId===this._selectedPersonId);return t?[t]:this.people}_todayChores(){let t=this._allSelected();return this._selectedPeople().flatMap(o=>o.todaysChores.map(r=>({person:o,chore:{...r,name:t?`${o.name}: ${r.name}`:r.name}})))}_personPalette(t){let o=this.people.findIndex(n=>n.deviceId===t.deviceId),r=this.personColorSchemes.get(t.deviceId)??q(o<0?0:o);return _[r]??_.ocean}_initials(t){return t.trim().split(/\s+/).slice(0,2).map(o=>o[0]??"").join("").toLocaleUpperCase()}_selectPerson(t){this._selectedPersonId=t}_toggleGroup(t){this._activeGroup=this._activeGroup===t?null:t}connectedCallback(){super.connectedCallback(),this._todoTimer=window.setInterval(()=>{for(let t of this.people)t.todoEntity&&this._loadTodoItems(t.todoEntity)},6e4)}disconnectedCallback(){super.disconnectedCallback(),this._todoTimer!==void 0&&(clearInterval(this._todoTimer),this._todoTimer=void 0)}updated(t){(t.has("hass")||t.has("people"))&&this._refreshTodoLists()}_refreshTodoLists(){let t=this.hass;if(!t)return;let o=new Set(this.people.map(r=>r.todoEntity).filter(r=>!!r));for(let r of o){let n=t.states[r],i=typeof n?.last_updated=="string"?n.last_updated:n?.state??"missing";this._todoVersions.get(r)!==i&&(this._todoVersions.set(r,i),this._loadTodoItems(r))}}async _loadTodoItems(t,o=!1){let r=this.hass;if(!r)return;if(this._todoLoading.has(t)){o&&(this._todoQueuedRefresh=new Set(this._todoQueuedRefresh).add(t));return}this._todoLoading=new Set(this._todoLoading).add(t);let n=new Map(this._todoErrors);n.delete(t),this._todoErrors=n;try{let a=(await r.callService("todo","get_items",{entity_id:t,status:["needs_action","completed"]},void 0,!1,!0)).response?.[t]?.items,h=Array.isArray(a)?a.filter(c=>typeof c=="object"&&c!==null&&typeof c.uid=="string"&&typeof c.summary=="string"&&(c.status==="needs_action"||c.status==="completed")):[];this._todoItems=new Map(this._todoItems).set(t,h)}catch(i){let l=i instanceof Error?i.message:"Unable to load this TODO list.";this._todoErrors=new Map(this._todoErrors).set(t,l)}finally{let i=new Set(this._todoLoading);if(i.delete(t),this._todoLoading=i,this._todoQueuedRefresh.has(t)){let l=new Set(this._todoQueuedRefresh);l.delete(t),this._todoQueuedRefresh=l,this._loadTodoItems(t)}}}async _toggleTodo(t,o){let r=this.hass,n=`${t}:${o.uid}`;if(!(!r||this._todoPendingActions.has(n))){this._todoPendingActions=new Set(this._todoPendingActions).add(n);try{await r.callService("todo","update_item",{entity_id:t,item:o.uid,status:o.status==="completed"?"needs_action":"completed"}),await this._loadTodoItems(t,!0)}catch(i){let l=i instanceof Error?i.message:"Unable to update this TODO item.";this._todoErrors=new Map(this._todoErrors).set(t,l)}finally{let i=new Set(this._todoPendingActions);i.delete(n),this._todoPendingActions=i}}}_todoRows(){let t=this._allSelected();return this._selectedPeople().flatMap(o=>o.todoEntity?(this._todoItems.get(o.todoEntity)??[]).map(r=>({person:o,entityId:o.todoEntity,item:r,label:t?`${o.name}: ${r.summary}`:r.summary})):[])}_todoMessage(){let t=this._selectedPeople().map(o=>o.todoEntity).filter(o=>!!o);if(t.length===0)return"No TODO list linked";for(let o of t){let r=this._todoErrors.get(o);if(r)return`TODO list error: ${r}`}return t.some(o=>this._todoLoading.has(o))?"Loading TODO items…":"No TODO items"}render(){let t=this.people,o=this._allSelected(),r=this._todayChores(),n=this._todoRows(),i=r.filter(({chore:a})=>a.done).length,l=r.length>0?i/r.length*100:0;return p`
+  `;customElements.get("rc-person-widget")||customElements.define("rc-person-widget",q);var Y=class extends m{constructor(){super(...arguments);this.people=[];this.personColorSchemes=new Map;this.selectedPersonId="all"}_allSelected(){return this.selectedPersonId==="all"||!this.people.some(e=>e.deviceId===this.selectedPersonId)}_initials(e){return e.trim().split(/\s+/).slice(0,2).map(o=>o[0]??"").join("").toLocaleUpperCase()}_selectPerson(e){this.dispatchEvent(new CustomEvent("person-selected",{detail:{personId:e},bubbles:!0,composed:!0}))}render(){if(this.people.length===0)return p;let e=this._allSelected();return d`
+      <div class="people" role="group" aria-label="Choose a person">
+        <button
+          class="person-choice ${e?"selected":""}"
+          aria-pressed=${e}
+          @click=${()=>this._selectPerson("all")}
+        >
+          <span class="avatar">All</span>
+          <span class="person-name">All</span>
+        </button>
+        ${this.people.map(o=>{let r=this.people.findIndex(a=>a.deviceId===o.deviceId),s=this.personColorSchemes.get(o.deviceId)??W(r<0?0:r),i=v[s]??v.ocean,c=this.selectedPersonId===o.deviceId;return d`
+            <button
+              class="person-choice ${c?"selected":""}"
+              style=${`--person-accent: ${i.accent}`}
+              aria-pressed=${c}
+              @click=${()=>this._selectPerson(o.deviceId)}
+            >
+              <span class="avatar">
+                ${o.avatarUrl?d`<img src=${o.avatarUrl} alt="" />`:this._initials(o.name)}
+              </span>
+              <span class="person-name">${o.name}</span>
+            </button>
+          `})}
+      </div>
+    `}};Y.properties={people:{attribute:!1},personColorSchemes:{attribute:!1},selectedPersonId:{attribute:!1}},Y.styles=f`
+    :host {
+      display: block;
+    }
+    .people {
+      display: flex;
+      gap: 16px;
+      overflow-x: auto;
+      margin: 0 -4px 16px;
+      padding: 4px 4px 8px;
+      scrollbar-width: thin;
+    }
+    .person-choice {
+      display: flex;
+      flex: 0 0 68px;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--secondary-text-color);
+      font: inherit;
+      cursor: pointer;
+    }
+    .avatar {
+      display: grid;
+      width: 56px;
+      height: 56px;
+      place-items: center;
+      overflow: hidden;
+      border: 3px solid color-mix(
+        in srgb,
+        var(--person-accent, var(--routine-accent, #70b9ba)) 45%,
+        var(--secondary-background-color, #eef1f1)
+      );
+      border-radius: 50%;
+      background: color-mix(
+        in srgb,
+        var(--person-accent, var(--routine-accent, #70b9ba)) 18%,
+        var(--secondary-background-color, #eef1f1)
+      );
+      color: var(--primary-text-color);
+      font-size: 1.1em;
+      font-weight: 600;
+    }
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .person-choice.selected {
+      color: var(--primary-text-color);
+      font-weight: 600;
+    }
+    .person-choice.selected .avatar {
+      border-color: var(--person-accent, var(--routine-accent, #70b9ba));
+      box-shadow: 0 0 0 2px color-mix(
+        in srgb,
+        var(--person-accent, var(--routine-accent, #70b9ba)) 30%,
+        transparent
+      );
+    }
+    .person-name {
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+      font-size: 0.85em;
+    }
+    @media (max-width: 420px) {
+      .person-choice {
+        flex-basis: 60px;
+      }
+      .avatar {
+        width: 50px;
+        height: 50px;
+      }
+    }
+  `;customElements.get("rc-person-picker")||customElements.define("rc-person-picker",Y);var He=[{key:"morning",label:"Morning",icon:"☀️"},{key:"evening",label:"Evening",icon:"🌙"},{key:"all_day",label:"All Day",icon:"✨"}],Q=class extends m{constructor(){super(...arguments);this.people=[];this.personColorSchemes=new Map;this._selectedPersonId="all";this._activeGroup=null;this._todoItems=new Map;this._todoLoading=new Set;this._todoErrors=new Map;this._todoVersions=new Map;this._todoPendingActions=new Set;this._todoQueuedRefresh=new Set}_dateLabel(){return new Intl.DateTimeFormat(void 0,{month:"short",day:"numeric"}).format(new Date)}_allSelected(){return this._selectedPersonId==="all"||!this.people.some(e=>e.deviceId===this._selectedPersonId)}_selectedPeople(){if(this._allSelected())return this.people;let e=this.people.find(o=>o.deviceId===this._selectedPersonId);return e?[e]:this.people}_todayChores(){let e=this._allSelected();return this._selectedPeople().flatMap(o=>o.todaysChores.map(r=>({person:o,chore:{...r,name:e?`${o.name}: ${r.name}`:r.name}})))}_selectPerson(e){this._selectedPersonId=e}_personPalette(e){let o=this.people.findIndex(s=>s.deviceId===e.deviceId),r=this.personColorSchemes.get(e.deviceId)??W(o<0?0:o);return v[r]??v.ocean}_handlePersonSelected(e){this._selectPerson(e.detail.personId)}_toggleGroup(e){this._activeGroup=this._activeGroup===e?null:e}connectedCallback(){super.connectedCallback(),this._todoTimer=window.setInterval(()=>{for(let e of this.people)e.todoEntity&&this._loadTodoItems(e.todoEntity)},6e4)}disconnectedCallback(){super.disconnectedCallback(),this._todoTimer!==void 0&&(clearInterval(this._todoTimer),this._todoTimer=void 0)}updated(e){(e.has("hass")||e.has("people"))&&this._refreshTodoLists()}_refreshTodoLists(){let e=this.hass;if(!e)return;let o=new Set(this.people.map(r=>r.todoEntity).filter(r=>!!r));for(let r of o){let s=e.states[r],i=typeof s?.last_updated=="string"?s.last_updated:s?.state??"missing";this._todoVersions.get(r)!==i&&(this._todoVersions.set(r,i),this._loadTodoItems(r))}}async _loadTodoItems(e,o=!1){let r=this.hass;if(!r)return;if(this._todoLoading.has(e)){o&&(this._todoQueuedRefresh=new Set(this._todoQueuedRefresh).add(e));return}this._todoLoading=new Set(this._todoLoading).add(e);let s=new Map(this._todoErrors);s.delete(e),this._todoErrors=s;try{let a=(await r.callService("todo","get_items",{entity_id:e,status:["needs_action","completed"]},void 0,!1,!0)).response?.[e]?.items,l=Array.isArray(a)?a.filter(h=>typeof h=="object"&&h!==null&&typeof h.uid=="string"&&typeof h.summary=="string"&&(h.status==="needs_action"||h.status==="completed")):[];this._todoItems=new Map(this._todoItems).set(e,l)}catch(i){let c=i instanceof Error?i.message:"Unable to load this TODO list.";this._todoErrors=new Map(this._todoErrors).set(e,c)}finally{let i=new Set(this._todoLoading);if(i.delete(e),this._todoLoading=i,this._todoQueuedRefresh.has(e)){let c=new Set(this._todoQueuedRefresh);c.delete(e),this._todoQueuedRefresh=c,this._loadTodoItems(e)}}}async _toggleTodo(e,o){let r=this.hass,s=`${e}:${o.uid}`;if(!(!r||this._todoPendingActions.has(s))){this._todoPendingActions=new Set(this._todoPendingActions).add(s);try{await r.callService("todo","update_item",{entity_id:e,item:o.uid,status:o.status==="completed"?"needs_action":"completed"}),await this._loadTodoItems(e,!0)}catch(i){let c=i instanceof Error?i.message:"Unable to update this TODO item.";this._todoErrors=new Map(this._todoErrors).set(e,c)}finally{let i=new Set(this._todoPendingActions);i.delete(s),this._todoPendingActions=i}}}_todoRows(){let e=this._allSelected();return this._selectedPeople().flatMap(o=>o.todoEntity?(this._todoItems.get(o.todoEntity)??[]).map(r=>({person:o,entityId:o.todoEntity,item:r,label:e?`${o.name}: ${r.summary}`:r.summary})):[])}_todoMessage(){let e=this._selectedPeople().map(o=>o.todoEntity).filter(o=>!!o);if(e.length===0)return"No TODO list linked";for(let o of e){let r=this._todoErrors.get(o);if(r)return`TODO list error: ${r}`}return e.some(o=>this._todoLoading.has(o))?"Loading TODO items…":"No TODO items"}render(){let e=this.people,o=this._allSelected(),r=this._todayChores(),s=this._todoRows(),i=r.filter(({chore:a})=>a.done).length,c=r.length>0?i/r.length*100:0;return d`
       <div class="dashboard">
         <div class="overview">
           <div class="date-row">
@@ -257,29 +361,12 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
             <span class="today">Today</span>
           </div>
 
-          <div class="people" role="group" aria-label="Choose a person">
-            <button
-              class="person-choice ${o?"selected":""}"
-              aria-pressed=${o}
-              @click=${()=>this._selectPerson("all")}
-            >
-              <span class="avatar">All</span>
-              <span class="person-name">All</span>
-            </button>
-            ${t.map(a=>{let h=this._personPalette(a);return p`
-                <button
-                  class="person-choice ${this._selectedPersonId===a.deviceId?"selected":""}"
-                  style=${`--person-accent: ${h.accent}`}
-                  aria-pressed=${this._selectedPersonId===a.deviceId}
-                  @click=${()=>this._selectPerson(a.deviceId)}
-                >
-                  <span class="avatar">
-                    ${a.avatarUrl?p`<img src=${a.avatarUrl} alt="" />`:this._initials(a.name)}
-                  </span>
-                  <span class="person-name">${a.name}</span>
-                </button>
-              `})}
-          </div>
+          <rc-person-picker
+            .people=${e}
+            .personColorSchemes=${this.personColorSchemes}
+            .selectedPersonId=${this._selectedPersonId}
+            @person-selected=${this._handlePersonSelected}
+          ></rc-person-picker>
 
           <div class="progress-row">
             <div
@@ -290,7 +377,7 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
               aria-valuemax=${r.length}
               aria-valuenow=${i}
             >
-              <div class="progress-fill" style=${`width: ${l}%`}></div>
+              <div class="progress-fill" style=${`width: ${c}%`}></div>
               <span class="progress-label">${i}/${r.length}</span>
             </div>
             <span class="progress-text">${i} of ${r.length}</span>
@@ -299,7 +386,7 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
 
         <div class="groups">
           <nav class="group-nav" aria-label="Filter routine sections">
-            ${Re.map(a=>p`
+            ${He.map(a=>d`
                 <button
                   class="group-pill"
                   aria-pressed=${this._activeGroup===a.key}
@@ -319,57 +406,57 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
             </button>
           </nav>
 
-          ${Re.filter(a=>this._activeGroup===null||this._activeGroup===a.key).map(a=>{let h=r.filter(({chore:c})=>c.timeOfDay===a.key);return p`
+          ${He.filter(a=>this._activeGroup===null||this._activeGroup===a.key).map(a=>{let l=r.filter(({chore:h})=>h.timeOfDay===a.key);return d`
               <section class="group" data-category=${a.key}>
                 <h2>
                   <span class="icon" aria-hidden="true">${a.icon}</span>
                   ${a.label}
                 </h2>
-                ${h.length>0?p`
+                ${l.length>0?d`
                       <div class="chores">
-                        ${h.map(({chore:c,person:d})=>p`
+                        ${l.map(({chore:h,person:u})=>d`
                             <rc-chore-chip
                               .hass=${this.hass}
-                              .chore=${c}
-                              style=${`--person-accent: ${this._personPalette(d).accent}`}
+                              .chore=${h}
+                              style=${`--person-accent: ${this._personPalette(u).accent}`}
                               mode="row"
                             ></rc-chore-chip>
                           `)}
                       </div>
-                    `:p`<div class="empty">No ${a.label.toLocaleLowerCase()} chores today</div>`}
+                    `:d`<div class="empty">No ${a.label.toLocaleLowerCase()} chores today</div>`}
               </section>
             `})}
 
-          ${this._activeGroup===null||this._activeGroup==="todo"?p`
+          ${this._activeGroup===null||this._activeGroup==="todo"?d`
                 <section class="group" data-category="todo">
                   <h2><span class="icon" aria-hidden="true">☑️</span>TODO</h2>
-                  ${n.length>0?p`
+                  ${s.length>0?d`
                         <div class="chores">
-                          ${n.map(({person:a,entityId:h,item:c,label:d})=>{let m=c.status==="completed",g=`${h}:${c.uid}`;return p`
+                          ${s.map(({person:a,entityId:l,item:h,label:u})=>{let g=h.status==="completed",y=`${l}:${h.uid}`;return d`
                               <button
-                                class="todo-row ${m?"done":""}"
+                                class="todo-row ${g?"done":""}"
                                 style=${`--person-accent: ${this._personPalette(a).accent}`}
-                                aria-pressed=${m}
-                                aria-label=${`${d}: ${m?"completed":"not completed"}`}
-                                ?disabled=${this._todoPendingActions.has(g)}
-                                @click=${()=>this._toggleTodo(h,c)}
+                                aria-pressed=${g}
+                                aria-label=${`${u}: ${g?"completed":"not completed"}`}
+                                ?disabled=${this._todoPendingActions.has(y)}
+                                @click=${()=>this._toggleTodo(l,h)}
                               >
-                                <span class="todo-check" aria-hidden="true">${m?"✓":u}</span>
-                                <span class="todo-label">${d}</span>
+                                <span class="todo-check" aria-hidden="true">${g?"✓":p}</span>
+                                <span class="todo-label">${u}</span>
                               </button>
                             `})}
                         </div>
-                        ${[...new Set(this._selectedPeople().map(a=>a.todoEntity).filter(a=>!!a))].filter(a=>this._todoErrors.has(a)).map(a=>p`
+                        ${[...new Set(this._selectedPeople().map(a=>a.todoEntity).filter(a=>!!a))].filter(a=>this._todoErrors.has(a)).map(a=>d`
                               <div class="todo-error" role="status">
                                 TODO list error: ${this._todoErrors.get(a)}
                               </div>
                             `)}
-                      `:p`<div class="empty">${this._todoMessage()}</div>`}
+                      `:d`<div class="empty">${this._todoMessage()}</div>`}
                 </section>
-              `:u}
+              `:p}
         </div>
       </div>
-    `}};K.properties={hass:{attribute:!1},people:{attribute:!1},personColorSchemes:{attribute:!1},_selectedPersonId:{state:!0},_activeGroup:{state:!0},_todoItems:{state:!0},_todoLoading:{state:!0},_todoErrors:{state:!0}},K.styles=v`
+    `}};Q.properties={hass:{attribute:!1},people:{attribute:!1},personColorSchemes:{attribute:!1},_selectedPersonId:{state:!0},_activeGroup:{state:!0},_todoItems:{state:!0},_todoLoading:{state:!0},_todoErrors:{state:!0}},Q.styles=f`
     :host {
       display: block;
       color: var(--primary-text-color);
@@ -401,71 +488,6 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
       background: var(--secondary-background-color, #f1f3f4);
       color: var(--secondary-text-color);
       font-size: 0.9em;
-    }
-    .people {
-      display: flex;
-      gap: 16px;
-      overflow-x: auto;
-      margin: 0 -4px 16px;
-      padding: 4px 4px 8px;
-      scrollbar-width: thin;
-    }
-    .person-choice {
-      display: flex;
-      flex: 0 0 68px;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--secondary-text-color);
-      font: inherit;
-      cursor: pointer;
-    }
-    .avatar {
-      display: grid;
-      width: 56px;
-      height: 56px;
-      place-items: center;
-      overflow: hidden;
-      border: 3px solid var(--person-accent, var(--routine-accent));
-      border: 3px solid color-mix(
-        in srgb,
-        var(--person-accent, var(--routine-accent)) 45%,
-        var(--secondary-background-color, #eef1f1)
-      );
-      border-radius: 50%;
-      background: var(--secondary-background-color, #eef1f1);
-      background: color-mix(
-        in srgb,
-        var(--person-accent, var(--routine-accent)) 18%,
-        var(--secondary-background-color, #eef1f1)
-      );
-      color: var(--primary-text-color);
-      font-size: 1.1em;
-      font-weight: 600;
-    }
-    .avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .person-choice.selected {
-      color: var(--primary-text-color);
-      font-weight: 600;
-    }
-    .person-choice.selected .avatar {
-      border-color: var(--person-accent, var(--routine-accent));
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-accent, var(--routine-accent)) 30%, transparent);
-    }
-    .person-name {
-      width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: center;
-      font-size: 0.85em;
     }
     .progress-row {
       display: flex;
@@ -670,13 +692,6 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
         padding-inline: 8px;
         font-size: 0.88em;
       }
-      .person-choice {
-        flex-basis: 60px;
-      }
-      .avatar {
-        width: 50px;
-        height: 50px;
-      }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -684,32 +699,32 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
         transition-duration: 0.01ms !important;
       }
     }
-  `;customElements.get("rc-routine-dashboard")||customElements.define("rc-routine-dashboard",K);var S=class extends f{constructor(){super(...arguments);this._lastDay=""}setConfig(t){if(!t||typeof t!="object")throw new Error("Invalid configuration");this.config=t}static async getConfigElement(){return Te()}static getStubConfig(){return{}}getCardSize(){let t=this.hass?ae(this.hass,this.config?.persons):[];if(this.config?.layout==="routine"){let o=t.reduce((r,n)=>r+n.todaysChores.length,0);return Math.max(8,6+o*1.5)}return Math.max(3,2+t.length*2)}connectedCallback(){super.connectedCallback(),this._lastDay=this._currentDay(),this._dayTimer=window.setInterval(()=>{let t=this._currentDay();t!==this._lastDay&&(this._lastDay=t,this.requestUpdate())},6e4)}disconnectedCallback(){super.disconnectedCallback(),this._dayTimer!==void 0&&(clearInterval(this._dayTimer),this._dayTimer=void 0)}_currentDay(){return new Date().toDateString()}render(){if(!this.hass||!this.config)return u;let t=ae(this.hass),o=this.config.persons?.map(i=>i.trim().toLowerCase()),r=o?.length?t.filter(i=>o.includes(i.name.toLowerCase())):t,n=new Map;return t.forEach((i,l)=>{let a=this.config?.person_colors?.[i.name];n.set(i.deviceId,P(a)?a:q(l))}),r.length===0?p`
+  `;customElements.get("rc-routine-dashboard")||customElements.define("rc-routine-dashboard",Q);var k=class extends m{constructor(){super(...arguments);this._lastDay=""}setConfig(e){if(!e||typeof e!="object")throw new Error("Invalid configuration");this.config=e}static async getConfigElement(){return te()}static getStubConfig(){return{}}getCardSize(){let e=this.hass?F(this.hass,this.config?.persons):[];if(this.config?.layout==="routine"){let o=e.reduce((r,s)=>r+s.todaysChores.length,0);return Math.max(8,6+o*1.5)}return Math.max(3,2+e.length*2)}connectedCallback(){super.connectedCallback(),this._lastDay=this._currentDay(),this._dayTimer=window.setInterval(()=>{let e=this._currentDay();e!==this._lastDay&&(this._lastDay=e,this.requestUpdate())},6e4)}disconnectedCallback(){super.disconnectedCallback(),this._dayTimer!==void 0&&(clearInterval(this._dayTimer),this._dayTimer=void 0)}_currentDay(){return new Date().toDateString()}render(){if(!this.hass||!this.config)return p;let e=F(this.hass),o=this.config.persons?.map(i=>i.trim().toLowerCase()),r=o?.length?e.filter(i=>o.includes(i.name.toLowerCase())):e,s=ee(e,this.config?.person_colors);return r.length===0?d`
         <ha-card>
           <div class="warning">
             No Routine Chores people found. Add a person in Settings →
             Devices &amp; Services → Routine Chores.
           </div>
         </ha-card>
-      `:p`
+      `:d`
       <ha-card>
-        ${this.config.title?p`<div class="card-header">${this.config.title}</div>`:u}
-        ${this.config.layout==="routine"?p`
+        ${this.config.title?d`<div class="card-header">${this.config.title}</div>`:p}
+        ${this.config.layout==="routine"?d`
               <rc-routine-dashboard
                 .hass=${this.hass}
                 .people=${r}
-                .personColorSchemes=${n}
+                .personColorSchemes=${s}
               ></rc-routine-dashboard>
-            `:r.map(i=>{let l=n.get(i.deviceId)??"ocean";return p`
+            `:r.map(i=>{let c=s.get(i.deviceId)??"ocean";return d`
                 <rc-person-widget
                   .hass=${this.hass}
                   .person=${i}
                   .hideUnscheduled=${this.config?.hide_unscheduled===!0}
-                  .colorScheme=${l}
+                  .colorScheme=${c}
                 ></rc-person-widget>
               `})}
       </ha-card>
-    `}};S.properties={hass:{attribute:!1},config:{attribute:!1}},S.styles=v`
+    `}};k.properties={hass:{attribute:!1},config:{attribute:!1}},k.styles=f`
     :host {
       display: block;
       color: var(--primary-text-color);
@@ -727,7 +742,233 @@ var O="routine_chores",le=["mon","tue","wed","thu","fri","sat","sun"],De={mon:"M
       color: var(--warning-color, #ff9800);
       font-size: 0.9em;
     }
-  `;customElements.get("routine-chores-card")||customElements.define("routine-chores-card",S);var ce=window;ce.customCards=ce.customCards||[];ce.customCards.push({type:"routine-chores-card",name:"Routine Chores",description:"Daily chore widgets or a touch-friendly, time-of-day routine dashboard.",preview:!0,documentationURL:"https://github.com/jdonofrio728/routine-chores"});console.info("%c ROUTINE-CHORES-CARD %c 0.3.3 ","color: white; background: #4caf50; font-weight: 700;","color: #4caf50; background: white; font-weight: 700;");customElements.get("routine-chores-card")||customElements.define("routine-chores-card",S);export{O as DOMAIN,S as RoutineChoresCard};
+  `;customElements.get("routine-chores-card")||customElements.define("routine-chores-card",k);var Ue=20,lt=100,I=class extends m{constructor(){super(...arguments);this._selectedPersonId="all";this._transactions=[];this._total=0;this._loading=!1;this._error="";this._requestId=0;this._balanceSignature=""}setConfig(e){if(!e||typeof e!="object")throw new Error("Invalid configuration");this.config=e}static async getConfigElement(){return te("ledger")}static getStubConfig(){return{}}getCardSize(){return Math.max(5,Math.ceil(this._transactions.length/2)+4)}updated(e){if(!this.hass||!e.has("hass")&&!e.has("config"))return;let o=this._currentBalanceSignature();(e.has("config")||o!==this._balanceSignature)&&(this._balanceSignature=o,this._loadTransactions(!1))}_allRoutinePeople(){return this.hass?F(this.hass):[]}_allPeople(){let e=this._allRoutinePeople(),o=this.config?.persons?.map(r=>r.trim().toLowerCase());return o?.length?e.filter(r=>o.includes(r.name.toLowerCase())):e}_selectedPeople(){let e=this._allPeople();if(this._selectedPersonId==="all"||!e.some(r=>r.deviceId===this._selectedPersonId))return e;let o=e.find(r=>r.deviceId===this._selectedPersonId);return o?[o]:e}_currentBalanceSignature(){return this._allPeople().map(e=>{let o=e.coinEntityId?this.hass?.states[e.coinEntityId]:void 0;return`${e.entryId}:${o?.last_updated??o?.state??"missing"}`}).join("|")}_pageSize(){let e=this.config?.page_size??Ue;return Number.isFinite(e)?Math.max(1,Math.min(lt,Math.floor(e))):Ue}async _loadTransactions(e){if(!this.hass)return;let o=++this._requestId,r=e?this._transactions.length:0,s=this._selectedPeople(),i=this._selectedPersonId!=="all"&&s.length===1?s[0].coinAccountId:void 0;this._loading=!0,this._error="";try{let c=await this.hass.callWS({type:"routine_chores/coin_transactions",...i?{account_id:i}:{},offset:r,limit:this._pageSize()});if(o!==this._requestId)return;this._transactions=e?[...this._transactions,...c.transactions]:c.transactions,this._total=c.total}catch(c){if(o!==this._requestId)return;this._error=c instanceof Error?c.message:"Unable to load coin history"}finally{o===this._requestId&&(this._loading=!1)}}_handlePersonSelected(e){this._selectedPersonId!==e.detail.personId&&(this._selectedPersonId=e.detail.personId,this._transactions=[],this._total=0,this._loadTransactions(!1))}_personPaletteMap(){return ee(this._allRoutinePeople(),this.config?.person_colors)}_paletteFor(e){let r=this._personPaletteMap().get(e.deviceId)??"ocean";return v[r].accent}_timestamp(e){let o=new Date(e);return Number.isNaN(o.getTime())?e:new Intl.DateTimeFormat(void 0,{dateStyle:"medium",timeStyle:"short"}).format(o)}render(){if(!this.hass||!this.config)return p;let e=this._allPeople(),o=this._selectedPeople(),r=this._selectedPersonId==="all"||o.length!==1;if(e.length===0)return d`
+        <ha-card>
+          <div class="status">
+            No Routine Chores people found. Add a person in Settings →
+            Devices &amp; Services → Routine Chores.
+          </div>
+        </ha-card>
+      `;let s=this._personPaletteMap(),i=new Map(e.map(c=>[c.coinAccountId,c]));return d`
+      <ha-card>
+        ${this.config.title?d`<div class="header">${this.config.title}</div>`:p}
+        <div class="body">
+          <rc-person-picker
+            .people=${e}
+            .personColorSchemes=${s}
+            .selectedPersonId=${this._selectedPersonId}
+            @person-selected=${this._handlePersonSelected}
+          ></rc-person-picker>
+
+          <div class="balances">
+            ${o.map(c=>d`
+                <div
+                  class="balance"
+                  style=${`--person-accent: ${this._paletteFor(c)}`}
+                >
+                  <div class="balance-name">${c.name}</div>
+                  <div class="balance-value">
+                    ${c.coinBalance??0} coins
+                  </div>
+                </div>
+              `)}
+          </div>
+
+          <h2 class="section-title">Transactions</h2>
+          ${this._error?d`<div class="status error">${this._error}</div>`:p}
+          ${this._transactions.length===0&&!this._loading?d`<div class="empty">No coin transactions yet.</div>`:d`
+                <div class="transactions">
+                  ${this._transactions.map(c=>{let a=i.get(c.account_id),l=a?this._paletteFor(a):"#70b9ba",h=c.amount>0?`+${c.amount}`:String(c.amount);return d`
+                      <article
+                        class="transaction"
+                        style=${`--person-accent: ${l}`}
+                      >
+                        <div
+                          class="amount ${c.amount>0?"positive":"negative"}"
+                        >
+                          ${h}
+                        </div>
+                        <div class="details">
+                          ${r?d`<div class="person">
+                                ${a?.name??c.person_name??"Former person"}
+                              </div>`:p}
+                          <div class="reason">${c.reason}</div>
+                          <div class="timestamp">
+                            ${this._timestamp(c.timestamp)}
+                          </div>
+                        </div>
+                        <div class="balance-after">
+                          ${c.balance_after} coins
+                        </div>
+                      </article>
+                    `})}
+                </div>
+              `}
+          ${this._loading?d`<div class="status">Loading coin history…</div>`:p}
+          ${this._transactions.length<this._total?d`
+                <button
+                  class="load-more"
+                  ?disabled=${this._loading}
+                  @click=${()=>{this._loadTransactions(!0)}}
+                >
+                  Load older transactions
+                </button>
+              `:p}
+        </div>
+      </ha-card>
+    `}};I.properties={hass:{attribute:!1},config:{attribute:!1},_selectedPersonId:{state:!0},_transactions:{state:!0},_total:{state:!0},_loading:{state:!0},_error:{state:!0}},I.styles=f`
+    :host {
+      display: block;
+      color: var(--primary-text-color);
+      --routine-accent: var(--routine-chores-accent, #70b9ba);
+    }
+    ha-card {
+      overflow: hidden;
+      border-radius: var(--ha-card-border-radius, 18px);
+      background: var(--card-background-color, var(--ha-card-background, white));
+    }
+    .header {
+      padding: 18px 18px 0;
+      font-size: 1.08em;
+      font-weight: 600;
+    }
+    .body {
+      padding: 16px 18px 22px;
+      background: var(
+        --routine-chores-page-background,
+        var(--secondary-background-color, #f2f7f6)
+      );
+    }
+    .balances {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .balance {
+      padding: 12px 15px;
+      border-radius: 18px;
+      background: color-mix(
+        in srgb,
+        var(--person-accent, var(--routine-accent)) 20%,
+        var(--card-background-color, white)
+      );
+    }
+    .balance-name {
+      overflow: hidden;
+      color: var(--secondary-text-color);
+      font-size: 0.88em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .balance-value {
+      margin-top: 3px;
+      font-size: 1.35em;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 1.02em;
+      font-weight: 550;
+    }
+    .transactions {
+      display: grid;
+      gap: 9px;
+    }
+    .transaction {
+      display: grid;
+      grid-template-columns: minmax(56px, auto) 1fr auto;
+      align-items: center;
+      gap: 12px;
+      min-height: 64px;
+      padding: 10px 14px;
+      border-radius: 18px;
+      background: color-mix(
+        in srgb,
+        var(--person-accent, var(--routine-accent)) 15%,
+        var(--card-background-color, white)
+      );
+    }
+    .amount {
+      min-width: 54px;
+      font-size: 1.05em;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .amount.positive {
+      color: var(--success-color, #2e7d32);
+    }
+    .amount.negative {
+      color: var(--error-color, #b3261e);
+    }
+    .details {
+      min-width: 0;
+    }
+    .reason {
+      overflow-wrap: anywhere;
+      font-weight: 500;
+    }
+    .person {
+      margin-bottom: 2px;
+      color: var(--secondary-text-color);
+      font-size: 0.82em;
+      font-weight: 600;
+    }
+    .timestamp {
+      margin-top: 4px;
+      color: var(--secondary-text-color);
+      font-size: 0.82em;
+    }
+    .balance-after {
+      color: var(--secondary-text-color);
+      font-size: 0.84em;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .empty,
+    .status {
+      padding: 14px 4px;
+      color: var(--secondary-text-color);
+      font-size: 0.92em;
+    }
+    .status.error {
+      color: var(--error-color, #b3261e);
+    }
+    .load-more {
+      display: block;
+      min-height: 44px;
+      margin: 14px auto 0;
+      padding: 8px 18px;
+      border: 1px solid var(--routine-accent);
+      border-radius: 22px;
+      background: var(--card-background-color, white);
+      color: var(--primary-text-color);
+      font: inherit;
+      cursor: pointer;
+    }
+    .load-more:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    @media (max-width: 420px) {
+      .body {
+        padding: 14px 12px 18px;
+      }
+      .transaction {
+        grid-template-columns: 48px 1fr;
+        gap: 9px;
+        padding: 10px 11px;
+      }
+      .balance-after {
+        grid-column: 2;
+        text-align: left;
+      }
+    }
+  `;customElements.get("routine-chores-ledger-card")||customElements.define("routine-chores-ledger-card",I);var oe=window;oe.customCards=oe.customCards||[];oe.customCards.push({type:"routine-chores-card",name:"Routine Chores",description:"Daily chore widgets or a touch-friendly, time-of-day routine dashboard.",preview:!0,documentationURL:"https://github.com/jdonofrio728/routine-chores"});oe.customCards.push({type:"routine-chores-ledger-card",name:"Routine Chores Coin Ledger",description:"Per-person coin balances and paginated transaction history.",preview:!0,documentationURL:"https://github.com/jdonofrio728/routine-chores"});console.info("%c ROUTINE-CHORES-CARD %c 0.4.0 ","color: white; background: #4caf50; font-weight: 700;","color: #4caf50; background: white; font-weight: 700;");customElements.get("routine-chores-card")||customElements.define("routine-chores-card",k);export{P as DOMAIN,k as RoutineChoresCard,I as RoutineChoresLedgerCard};
 /*! Bundled license information:
 
 @lit/reactive-element/css-tag.js:

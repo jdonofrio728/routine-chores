@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.3.3
+**Version:** 0.4.0
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.10.2 (see [HA version notes](#ha-version-notes))
 
@@ -8,7 +8,9 @@ Routine Chores turns recurring household chores into Home Assistant switch
 entities, scoped to persons, with per-chore weekday schedules and time-of-day
 groups, automatic daily reset, and binary sensors that indicate when chores are
 done. A person may also link a Home Assistant TODO list for the routine
-dashboard; these items do not participate in chore sensors.
+dashboard; these items do not participate in chore sensors or coin rewards.
+Each person also has a persistent coin balance and transaction ledger, exposed
+through Home Assistant sensors, actions, and a standalone Lovelace history card.
 
 ---
 
@@ -29,11 +31,16 @@ dashboard; these items do not participate in chore sensors.
    a touch-friendly grouped routine dashboard.
 8. In the routine dashboard, each person's linked TODO list is shown in its own
    section; completed items are removed at local midnight.
+9. Each person has a persistent coin ledger, with a one-coin daily bonus for
+   completing all chores scheduled that day.
+10. Coin changes are available as Home Assistant actions and full history is
+    shown in a separate paginated Lovelace card.
 
 ## 2. Non-goals (v1)
 
 - No custom time ranges, overdue tracking, or streaks.
 - No YAML configuration.
+- No in-card coin spending controls or general reward-rule editor.
 
 ## 3. Concepts
 
@@ -45,6 +52,8 @@ dashboard; these items do not participate in chore sensors.
 | **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
 | **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
+| **Coin transaction** | An append-only record of a positive or negative coin change, with timestamp, reason, source, resulting balance, and optional HA user ID. |
+| **Daily coin bonus** | One coin for a local date with at least one scheduled chore, only if every scheduled chore is done at the fixed end-of-day cutoff. |
 
 ## 4. Config entries
 
@@ -70,6 +79,7 @@ The integration registers a config flow. The first step asks what to add:
 - **Entities created:**
   - one `switch` per chore,
   - one `binary_sensor` ("All chores done") for that person,
+  - one `sensor` ("Coins") for that person's current balance,
   - all grouped under a **device** named after the person.
 
 ### 4.2 Global sensor entry (`type = "all_done_sensor"`)
@@ -160,6 +170,45 @@ TODO entity ID as frontend metadata.
     totals, remaining-chore lists, or time-of-day summaries. The per-person
     sensor exposes only the linked `todo_entity` ID as dashboard metadata.
 
+### 5.3 Coin balance and transaction ledger
+
+- **Balance sensor** (`sensor.<person>_coins`)
+  - `unique_id`: `"{entry.entry_id}:coins"`.
+  - Read-only numeric state in coins; attached to the person's device.
+  - Balance is calculated from the transaction ledger. HA Recorder may also
+    retain sensor state history according to its normal retention settings.
+- **Persistent source of truth:** a versioned, append-only JSON store managed by
+  Home Assistant's `Store` helper, separate from config-entry data and Recorder.
+  The low-volume household ledger is retained in full.
+- Each transaction stores a stable ID, stable person registry ID and display
+  name, originating config-entry ID, UTC timestamp, signed integer amount,
+  resulting balance, reason, source, and optional HA user ID and idempotency key.
+- Add/spend actions require a positive whole-number amount and reason. Spending
+  below zero is rejected. A failed storage write must not update the balance.
+- The automatic daily bonus is checked at **23:59:59 local time**, before the
+  midnight switch reset. It is one coin only when at least one chore is
+  scheduled that day and all scheduled chores are on with `last_done_date`
+  equal to that local date. TODO items never participate. Missed cutoffs are
+  skipped rather than caught up on restart.
+- A backfill action records the fixed one-coin bonus for a past date with at
+  least one currently configured chore scheduled on that weekday. It is
+  idempotent per person and local date; the user is responsible for confirming
+  that the missed day qualified.
+- Removing a person's config entry removes their entities but does not erase
+  the ledger. The stable person registry ID keeps the balance available if the
+  same person is configured again.
+
+### 5.4 Coin actions
+
+- `routine_chores.add_coins`: person, positive integer amount, and reason.
+- `routine_chores.spend_coins`: person, positive integer amount, and reason;
+  rejects a spend that would produce a negative balance.
+- `routine_chores.backfill_daily_bonus`: person and past local date
+  (`YYYY-MM-DD`); adds exactly one coin and rejects duplicate dates and dates
+  with no scheduled chores.
+- Other future reward conditions can call the same add action. V1 does not
+  provide an in-integration reward-rule editor or spend UI.
+
 ## 6. Data flow (coordinator)
 
 - One `ChoresCoordinator` **per config entry**, constructed with its
@@ -191,15 +240,20 @@ custom_components/routine_chores/
 ├── config_flow.py         # config + options flow, schemas, selectors
 ├── switch.py              # ChoreSwitch (per chore)
 ├── binary_sensor.py       # ChoresCoordinator, per-person + global sensors
+├── sensor.py              # persistent per-person coin balance sensor
+├── ledger.py              # append-only coin transactions in HA Store
+├── coin_services.py       # add/spend/backfill actions and daily bonus
+├── websocket.py           # paginated ledger-history endpoint
 ├── people.py              # person entity/name/device resolution helpers
 ├── static.py              # card bundle serving + Lovelace resource registration
 ├── frontend/dist/         # compiled dashboard card bundle (committed)
 │   └── routine-chores-card.js
+├── services.yaml          # action descriptions/selectors
 ├── strings.json           # flow strings (source of truth)
 └── translations/en.json   # English translations (mirror of strings.json)
 ```
 
-Platform routing: `person` → (`switch`, `binary_sensor`);
+Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
 `all_done_sensor` → (`binary_sensor`). The frontend source lives in
 `frontend/src/` at the repository root, including `routine-dashboard.ts`, and is bundled with esbuild
 (`npm run build`) into `frontend/dist/` inside the integration.
@@ -219,9 +273,14 @@ Platform routing: `person` → (`switch`, `binary_sensor`);
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
 | HA restart mid-day             | Chores done earlier today stay on; others start off.         |
 | Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
-| Delete person entry            | Device, switches and person sensor removed.                  |
+| Delete person entry            | Entities are removed; the ledger remains keyed to person registry ID. |
+| Eligible day cutoff            | One coin is added once when one or more scheduled chores are all done. |
+| No scheduled chores             | No daily bonus is granted, even though the all-done sensor is on. |
+| HA offline at cutoff            | Automatic bonus is skipped; user may backfill a past eligible date. |
+| Add/spend coins action          | Ledger records a signed transaction with the supplied reason. |
+| Spend exceeds balance           | Action fails and no ledger transaction is written. |
 
-## 10. Dashboard card (`routine-chores-card`)
+## 10. Dashboard cards
 
 A Lit-based Lovelace custom card is bundled with the integration; no
 separate frontend install is needed.
@@ -315,9 +374,34 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - The card implements `getCardSize()` for masonry views; the routine layout is
   intended for a full-width card in a dedicated dashboard view.
 
+### Coin Ledger card (`routine-chores-ledger-card`)
+
+- A separate card for use on its own dashboard view/tab. Example:
+  ```yaml
+  type: custom:routine-chores-ledger-card
+  title: Coin History
+  page_size: 20
+  ```
+- Reuses the routine dashboard's shared All/person avatar picker, automatic
+  palette assignment, and palette choices. Custom palettes are configured
+  independently on each card; the picker selection is local to each card.
+- A single-person selection shows that person's balance and transactions.
+  **All** shows each person's balance separately and a newest-first,
+  person-labeled transaction stream; there is no combined spendable balance.
+- Requests transaction pages over the integration's authenticated Home
+  Assistant WebSocket API. The full ledger is not copied into sensor
+  attributes. Older rows load on demand; page size defaults to 20 and is
+  limited to 100.
+- Balance sensor state updates refresh the visible history. The card is
+  read-only in v1; coin changes use the integration's HA actions.
+- The visual editor supports title, person filter, page size, and the same
+  per-person palette choices as the Routine Chores card.
+
 ## 11. Known limitations / future work
 
-- No service calls (e.g. `routine_chores.add_chore`) — flows only.
+- No chore-management services (e.g. `routine_chores.add_chore`) — chores are
+  managed through the config/options flows. Coin add/spend/backfill actions are
+  provided.
 - No reconfigure flow; renaming/rescheduling is via options flow, and the
   person assignment cannot be changed after creation.
 - No custom time ranges, overdue tracking, streaks, or statistics.
@@ -329,7 +413,8 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - Automated backend tests use `pytest-homeassistant-custom-component` and cover
   config-flow validation, entry migration, switch schedule/restore/midnight
   behavior, TODO reset failure handling, the TODO midnight listener end to end,
-  and all-done sensor summaries. CI runs
+  all-done sensor summaries, and coin ledger persistence/reward/service
+  behavior. CI runs
   these tests alongside the frontend build and TypeScript check. Platform
   lifecycle/coordinator integration tests and browser-level card tests remain
   useful future coverage.

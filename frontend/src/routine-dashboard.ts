@@ -9,6 +9,7 @@ import {
   type PersonColorScheme,
 } from "./person-colors";
 import "./chore-chip";
+import "./person-picker";
 
 const TIME_GROUPS: Array<{
   key: TimeOfDayKey;
@@ -85,71 +86,6 @@ export class RoutineDashboard extends LitElement {
       background: var(--secondary-background-color, #f1f3f4);
       color: var(--secondary-text-color);
       font-size: 0.9em;
-    }
-    .people {
-      display: flex;
-      gap: 16px;
-      overflow-x: auto;
-      margin: 0 -4px 16px;
-      padding: 4px 4px 8px;
-      scrollbar-width: thin;
-    }
-    .person-choice {
-      display: flex;
-      flex: 0 0 68px;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--secondary-text-color);
-      font: inherit;
-      cursor: pointer;
-    }
-    .avatar {
-      display: grid;
-      width: 56px;
-      height: 56px;
-      place-items: center;
-      overflow: hidden;
-      border: 3px solid var(--person-accent, var(--routine-accent));
-      border: 3px solid color-mix(
-        in srgb,
-        var(--person-accent, var(--routine-accent)) 45%,
-        var(--secondary-background-color, #eef1f1)
-      );
-      border-radius: 50%;
-      background: var(--secondary-background-color, #eef1f1);
-      background: color-mix(
-        in srgb,
-        var(--person-accent, var(--routine-accent)) 18%,
-        var(--secondary-background-color, #eef1f1)
-      );
-      color: var(--primary-text-color);
-      font-size: 1.1em;
-      font-weight: 600;
-    }
-    .avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .person-choice.selected {
-      color: var(--primary-text-color);
-      font-weight: 600;
-    }
-    .person-choice.selected .avatar {
-      border-color: var(--person-accent, var(--routine-accent));
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--person-accent, var(--routine-accent)) 30%, transparent);
-    }
-    .person-name {
-      width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      text-align: center;
-      font-size: 0.85em;
     }
     .progress-row {
       display: flex;
@@ -354,13 +290,6 @@ export class RoutineDashboard extends LitElement {
         padding-inline: 8px;
         font-size: 0.88em;
       }
-      .person-choice {
-        flex-basis: 60px;
-      }
-      .avatar {
-        width: 50px;
-        height: 50px;
-      }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
@@ -405,6 +334,10 @@ export class RoutineDashboard extends LitElement {
     );
   }
 
+  private _selectPerson(deviceId: string): void {
+    this._selectedPersonId = deviceId;
+  }
+
   private _personPalette(person: PersonView) {
     const index = this.people.findIndex(
       (candidate) => candidate.deviceId === person.deviceId
@@ -415,18 +348,8 @@ export class RoutineDashboard extends LitElement {
     return PERSON_COLOR_PALETTES[scheme] ?? PERSON_COLOR_PALETTES.ocean;
   }
 
-  private _initials(name: string): string {
-    return name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0] ?? "")
-      .join("")
-      .toLocaleUpperCase();
-  }
-
-  private _selectPerson(deviceId: string): void {
-    this._selectedPersonId = deviceId;
+  private _handlePersonSelected(event: CustomEvent<{ personId: string }>): void {
+    this._selectPerson(event.detail.personId);
   }
 
   private _toggleGroup(key: RoutineGroup): void {
@@ -605,34 +528,12 @@ export class RoutineDashboard extends LitElement {
             <span class="today">Today</span>
           </div>
 
-          <div class="people" role="group" aria-label="Choose a person">
-            <button
-              class="person-choice ${allSelected ? "selected" : ""}"
-              aria-pressed=${allSelected}
-              @click=${() => this._selectPerson("all")}
-            >
-              <span class="avatar">All</span>
-              <span class="person-name">All</span>
-            </button>
-            ${people.map((person) => {
-              const palette = this._personPalette(person);
-              return html`
-                <button
-                  class="person-choice ${this._selectedPersonId === person.deviceId ? "selected" : ""}"
-                  style=${`--person-accent: ${palette.accent}`}
-                  aria-pressed=${this._selectedPersonId === person.deviceId}
-                  @click=${() => this._selectPerson(person.deviceId)}
-                >
-                  <span class="avatar">
-                    ${person.avatarUrl
-                      ? html`<img src=${person.avatarUrl} alt="" />`
-                      : this._initials(person.name)}
-                  </span>
-                  <span class="person-name">${person.name}</span>
-                </button>
-              `;
-            })}
-          </div>
+          <rc-person-picker
+            .people=${people}
+            .personColorSchemes=${this.personColorSchemes}
+            .selectedPersonId=${this._selectedPersonId}
+            @person-selected=${this._handlePersonSelected}
+          ></rc-person-picker>
 
           <div class="progress-row">
             <div

@@ -1,0 +1,72 @@
+add_coins:
+  name: Add coins
+  description: Add coins to a person's balance and record the reason.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person whose balance should increase.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person
+    amount:
+      name: Amount
+      description: A positive whole number of coins to add.
+      required: true
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+    reason:
+      name: Reason
+      description: A short explanation recorded in the coin ledger.
+      required: true
+      selector:
+        text:
+spend_coins:
+  name: Spend coins
+  description: Spend coins from a person's balance and record the reason.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person whose balance should decrease.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person
+    amount:
+      name: Amount
+      description: A positive whole number of coins to spend.
+      required: true
+      selector:
+        number:
+          min: 1
+          step: 1
+          mode: box
+    reason:
+      name: Reason
+      description: A short explanation recorded in the coin ledger.
+      required: true
+      selector:
+        text:
+backfill_daily_bonus:
+  name: Backfill daily bonus
+  description: Record the one-coin chore bonus for a missed past date.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person who earned the bonus.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person
+    date:
+      name: Date
+      description: The missed local calendar date in YYYY-MM-DD format.
+      required: true
+      selector:
+        date:

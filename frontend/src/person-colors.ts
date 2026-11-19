@@ -27,3 +27,21 @@ export function personColorForIndex(index: number): PersonColorScheme {
   const schemes = Object.keys(PERSON_COLOR_PALETTES) as PersonColorScheme[];
   return schemes[index % schemes.length];
 }
+
+/** Assign the same palettes consistently across Routine Chores cards. */
+export function personColorSchemeMap(
+  people: Array<{ deviceId: string; name: string }>,
+  configured: Record<string, unknown> = {}
+): Map<string, PersonColorScheme> {
+  const schemes = new Map<string, PersonColorScheme>();
+  people.forEach((person, index) => {
+    const configuredScheme = configured[person.name];
+    schemes.set(
+      person.deviceId,
+      isPersonColorScheme(configuredScheme)
+        ? configuredScheme
+        : personColorForIndex(index)
+    );
+  });
+  return schemes;
+}
