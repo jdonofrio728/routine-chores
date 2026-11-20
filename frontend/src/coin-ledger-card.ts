@@ -23,11 +23,18 @@ interface CoinTransaction {
   person_name?: string;
 }
 
+interface CoinAccount {
+  entry_id: string;
+  account_id: string;
+  balance: number;
+}
+
 interface CoinTransactionPage {
   transactions: CoinTransaction[];
   total: number;
   offset: number;
   limit: number;
+  accounts: CoinAccount[];
 }
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -39,6 +46,7 @@ export class RoutineChoresLedgerCard extends LitElement {
     config: { attribute: false },
     _selectedPersonId: { state: true },
     _transactions: { state: true },
+    _accounts: { state: true },
     _total: { state: true },
     _loading: { state: true },
     _error: { state: true },
@@ -48,11 +56,13 @@ export class RoutineChoresLedgerCard extends LitElement {
   config?: LedgerCardConfig;
   private _selectedPersonId = "all";
   private _transactions: CoinTransaction[] = [];
+  private _accounts: CoinAccount[] = [];
   private _total = 0;
   private _loading = false;
   private _error = "";
   private _requestId = 0;
   private _balanceSignature = "";
+  private _refreshTimer?: number;
 
   static styles = css`
     :host {
@@ -227,6 +237,21 @@ export class RoutineChoresLedgerCard extends LitElement {
     return Math.max(5, Math.ceil(this._transactions.length / 2) + 4);
   }
 
+  connectedCallback(): void {
+    super.connectedCallback();
+    this._refreshTimer = window.setInterval(() => {
+      void this._loadTransactions(false);
+    }, 30_000);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this._refreshTimer !== undefined) {
+      window.clearInterval(this._refreshTimer);
+      this._refreshTimer = undefined;
+    }
+  }
+
   protected updated(changed: Map<string, unknown>): void {
     if (!this.hass || (!changed.has("hass") && !changed.has("config"))) return;
     const signature = this._currentBalanceSignature();
@@ -284,6 +309,10 @@ export class RoutineChoresLedgerCard extends LitElement {
     const requestId = ++this._requestId;
     const offset = append ? this._transactions.length : 0;
     const selected = this._selectedPeople();
+    const entryId =
+      this._selectedPersonId !== "all" && selected.length === 1
+        ? selected[0].entryId
+        : undefined;
     const accountId =
       this._selectedPersonId !== "all" && selected.length === 1
         ? selected[0].coinAccountId
@@ -294,6 +323,7 @@ export class RoutineChoresLedgerCard extends LitElement {
     try {
       const page = await this.hass.callWS<CoinTransactionPage>({
         type: "routine_chores/coin_transactions",
+        ...(entryId ? { entry_id: entryId } : {}),
         ...(accountId ? { account_id: accountId } : {}),
         offset,
         limit: this._pageSize(),
@@ -302,6 +332,7 @@ export class RoutineChoresLedgerCard extends LitElement {
       this._transactions = append
         ? [...this._transactions, ...page.transactions]
         : page.transactions;
+      this._accounts = page.accounts ?? [];
       this._total = page.total;
     } catch (error) {
       if (requestId !== this._requestId) return;
@@ -364,9 +395,13 @@ export class RoutineChoresLedgerCard extends LitElement {
     }
 
     const schemes = this._personPaletteMap();
-    const peopleByEntryId = new Map(
-      allPeople.map((person) => [person.coinAccountId, person])
-    );
+    const peopleByAccountId = new Map<string, PersonView>();
+    for (const person of allPeople) {
+      const account = this._accounts.find(
+        (candidate) => candidate.entry_id === person.entryId
+      );
+      if (account) peopleByAccountId.set(account.account_id, person);
+    }
 
     return html`
       <ha-card>
@@ -390,7 +425,7 @@ export class RoutineChoresLedgerCard extends LitElement {
                 >
                   <div class="balance-name">${person.name}</div>
                   <div class="balance-value">
-                    ${person.coinBalance ?? 0} coins
+                    ${this._balanceFor(person)} coins
                   </div>
                 </div>
               `
@@ -406,7 +441,7 @@ export class RoutineChoresLedgerCard extends LitElement {
             : html`
                 <div class="transactions">
                   ${this._transactions.map((transaction) => {
-                    const person = peopleByEntryId.get(transaction.account_id);
+                    const person = peopleByAccountId.get(transaction.account_id);
                     const accent = person ? this._paletteFor(person) : "#70b9ba";
                     const amountText =
                       transaction.amount > 0
@@ -460,6 +495,15 @@ export class RoutineChoresLedgerCard extends LitElement {
         </div>
       </ha-card>
     `;
+  }
+
+  private _balanceFor(person: PersonView): number {
+    return (
+      this._accounts.find((account) => account.entry_id === person.entryId)
+        ?.balance ??
+      person.coinBalance ??
+      0
+    );
   }
 }
 

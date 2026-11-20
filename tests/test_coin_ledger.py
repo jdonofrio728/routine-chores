@@ -27,6 +27,7 @@ from custom_components.routine_chores.const import (
     TYPE_PERSON,
 )
 from custom_components.routine_chores.ledger import CoinLedger
+from custom_components.routine_chores.websocket import coin_history_response
 
 
 async def test_ledger_persists_transactions_and_calculates_balance(hass):
@@ -292,3 +293,40 @@ async def test_backfill_service_is_once_per_date_and_requires_scheduled_chores(
 
     assert ledger.balance("alex-person") == 1
     assert ledger.balance("sam-person") == 0
+
+
+async def test_history_response_includes_authoritative_account_balance(hass):
+    """The history card can read current balance and transactions together."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_TYPE: TYPE_PERSON,
+            CONF_PERSON_ID: "alex-person",
+            CONF_CHORES: [],
+        },
+    )
+    entry.add_to_hass(hass)
+    ledger = CoinLedger(hass)
+    await ledger.async_load()
+    await ledger.async_apply(
+        "alex-person",
+        1,
+        "Daily bonus",
+        source="test",
+        entry_id=entry.entry_id,
+    )
+
+    response = coin_history_response(
+        hass,
+        ledger,
+        {"entry_id": entry.entry_id, "offset": 0, "limit": 20},
+    )
+
+    assert response["accounts"] == [
+        {
+            "entry_id": entry.entry_id,
+            "account_id": "alex-person",
+            "balance": 1,
+        }
+    ]
+    assert response["transactions"][0]["balance_after"] == 1
