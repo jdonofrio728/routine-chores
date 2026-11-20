@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.4.0
+**Version:** 0.4.1
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.10.2 (see [HA version notes](#ha-version-notes))
 
