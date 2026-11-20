@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.routine_chores import coin_services
+from custom_components.routine_chores import coin_services, static
 from custom_components.routine_chores.coin_services import (
     async_award_daily_bonuses,
     async_register_coin_services,
@@ -330,3 +330,59 @@ async def test_history_response_includes_authoritative_account_balance(hass):
         }
     ]
     assert response["transactions"][0]["balance_after"] == 1
+
+
+async def test_coin_sensor_is_attached_and_updates_from_the_ledger(hass, monkeypatch):
+    """The sensor uses the same stable account and device as the ledger card."""
+    async def _noop(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(static, "async_register_static_paths", _noop)
+    monkeypatch.setattr(static, "async_register_lovelace_resource", _noop)
+
+    person = er.async_get(hass).async_get_or_create(
+        "person",
+        "person",
+        "alex-person",
+        suggested_object_id="alex",
+    )
+    hass.states.async_set(person.entity_id, "home", {"friendly_name": "Alex"})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Alex",
+        version=2,
+        data={
+            CONF_TYPE: TYPE_PERSON,
+            CONF_PERSON_ID: "alex-person",
+            CONF_CHORES: [],
+        },
+    )
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    entity_registry = er.async_get(hass)
+    sensor_id = entity_registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}:coins"
+    )
+    assert sensor_id is not None
+    sensor_registry_entry = entity_registry.async_get(sensor_id)
+    assert sensor_registry_entry is not None
+    assert sensor_registry_entry.device_id is not None
+    assert hass.states.get(sensor_id).state == "0"
+
+    ledger = hass.data[DOMAIN][DATA_COIN_LEDGER]
+    await ledger.async_apply(
+        "alex-person",
+        1,
+        "Test bonus",
+        source="test",
+        entry_id=entry.entry_id,
+    )
+    await hass.async_block_till_done()
+
+    state = hass.states.get(sensor_id)
+    assert state.state == "1"
+    assert state.attributes["person_id"] == "alex-person"
+    assert state.attributes["last_transaction_id"]
