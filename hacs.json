@@ -1,7 +1,5 @@
 {
   "name": "Routine Chores",
   "render_readme": true,
-  "homeassistant": {
-    "min_ha_version": "2024.6.0"
-  }
+  "homeassistant": "2024.6.0"
 }
