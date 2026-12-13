@@ -15,6 +15,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 
 from . import static
@@ -47,6 +48,7 @@ PLATFORMS_BY_TYPE = {
     TYPE_PERSON: (Platform.SWITCH, Platform.BINARY_SENSOR, Platform.SENSOR),
     TYPE_SENSOR: (Platform.BINARY_SENSOR,),
 }
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:

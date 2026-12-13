@@ -7,6 +7,7 @@
   ],
   "codeowners": ["@jdonofrio728"],
   "config_flow": true,
+  "dependencies": ["http"],
   "documentation": "https://github.com/jdonofrio728/routine-chores",
   "integration_type": "helper",
   "iot_class": "calculated",
