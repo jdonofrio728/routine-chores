@@ -2,7 +2,7 @@
 
 **Version:** 0.4.1
 **Domain:** `routine_chores`
-**Target:** Home Assistant 2026.10.2 (see [HA version notes](#ha-version-notes))
+**Target:** Home Assistant 2026.11 (see [HA version notes](#ha-version-notes))
 
 Routine Chores turns recurring household chores into Home Assistant switch
 entities, scoped to persons, with per-chore weekday schedules and time-of-day
@@ -421,7 +421,7 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 
 ## HA version notes
 
-Targeted for Home Assistant 2026.10.2. Version-specific decisions:
+Targeted for Home Assistant 2026.11. Version-specific decisions:
 
 - `Platform.TOGGLE` / the `toggle` platform **no longer exist** — chores are
   `switch` entities.
