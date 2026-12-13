@@ -1,5 +1,7 @@
 # Routine Chores
 
+[![Open your Home Assistant instance and add Routine Chores to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jdonofrio728&repository=routine-chores&category=integration)
+
 A Home Assistant custom component that turns your routine chores into switch
 entities per person, and tells you at a glance when everything for today is
 done.
@@ -48,7 +50,20 @@ done.
 
 ## Installation
 
-### HACS (custom repository)
+### Marketplace (Home Assistant 2026.11 and newer)
+
+1. Select the **Open in Home Assistant** badge above to open this repository in
+   your Home Assistant instance.
+2. Follow the prompts to add the repository as an **Integration** and install
+   **Routine Chores**.
+3. Restart Home Assistant if prompted, then follow [Usage](#usage) to add your
+   first person.
+
+You can also open **Settings → Marketplace** and add
+`https://github.com/jdonofrio728/routine-chores` as a custom integration
+repository.
+
+### HACS (Home Assistant 2026.10 and older)
 
 1. HACS → ⋮ → Custom repositories.
 2. Add `https://github.com/jdonofrio728/routine-chores` with category
@@ -74,8 +89,8 @@ npm run build
 
 The backend tests cover config flows, entry migration, switch restore/reset
 behavior, all-done sensor summaries, and coin ledger/reward behavior. CI runs
-these checks on pushes and pull requests and verifies that the committed card
-bundle matches its source.
+these checks on pushes and pull requests, verifies that the committed card
+bundle matches its source, and validates the repository with HACS and hassfest.
 
 ## Usage
 
@@ -227,7 +242,7 @@ The compiled card is served by the integration itself at
 `/routine_chores/routine-chores-card.js`, and the Lovelace **resource** is
 registered automatically when you (re)start Home Assistant with the
 integration loaded (storage-managed dashboards, the default). Its URL is
-version-stamped (`/routine_chores/routine-chores-card.js?v=0.4.1`), and each
+version-stamped (`/routine_chores/routine-chores-card.js?v=0.4.2`), and each
 release updates the resource in place so browsers can't keep an old copy of
 the module cached.
 
@@ -235,7 +250,7 @@ If your dashboards are YAML-managed — or registration was not possible, see
 the HA log for a notice — add the resource once by hand:
 
 1. Settings → Dashboards → ⋮ → **Resources** → **Add resource**.
-2. URL: `/routine_chores/routine-chores-card.js?v=0.4.1` (the version suffix
+2. URL: `/routine_chores/routine-chores-card.js?v=0.4.2` (the version suffix
    can be omitted; for YAML-managed resources, update it when upgrading), type
    **JavaScript module**.
 

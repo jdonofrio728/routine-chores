@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.4.1
+**Version:** 0.4.2
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.11 (see [HA version notes](#ha-version-notes))
 
@@ -235,6 +235,10 @@ TODO entity ID as frontend metadata.
 ```
 custom_components/routine_chores/
 ├── manifest.json          # domain, config_flow, codeowners @jdonofrio728
+├── LICENSE                # project license included in HACS downloads
+├── THIRD_PARTY_NOTICES.md # bundled-code and artwork attribution
+├── licenses/              # complete third-party license texts
+├── brand/                 # integration icon PNGs
 ├── const.py               # domain, entry types, chore fields, WEEKDAYS, time groups
 ├── __init__.py            # setup/unload/reload, platform routing, update listener
 ├── config_flow.py         # config + options flow, schemas, selectors

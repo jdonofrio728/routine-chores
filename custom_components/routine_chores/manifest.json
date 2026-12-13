@@ -1,12 +1,16 @@
 {
   "domain": "routine_chores",
   "name": "Routine Chores",
+  "categories": [
+    "helpers",
+    "productivity_information.calendars_todos"
+  ],
   "codeowners": ["@jdonofrio728"],
   "config_flow": true,
   "documentation": "https://github.com/jdonofrio728/routine-chores",
-  "integration_type": "hub",
+  "integration_type": "helper",
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/jdonofrio728/routine-chores/issues",
   "requirements": [],
-  "version": "0.4.1"
+  "version": "0.4.2"
 }
