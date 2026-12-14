@@ -70,3 +70,15 @@ backfill_daily_bonus:
       required: true
       selector:
         date:
+reset_missed_days:
+  name: Reset missed days
+  description: Set a person's visible missed-day counter to zero while retaining its all-time history.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person whose missed-day counter should reset.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person

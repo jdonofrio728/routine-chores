@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.4.2
+**Version:** 0.5.0
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.11 (see [HA version notes](#ha-version-notes))
 
@@ -11,6 +11,7 @@ done. A person may also link a Home Assistant TODO list for the routine
 dashboard; these items do not participate in chore sensors or coin rewards.
 Each person also has a persistent coin balance and transaction ledger, exposed
 through Home Assistant sensors, actions, and a standalone Lovelace history card.
+A persistent missed-day counter records dates with incomplete scheduled chores.
 
 ---
 
@@ -35,10 +36,12 @@ through Home Assistant sensors, actions, and a standalone Lovelace history card.
    completing all chores scheduled that day.
 10. Coin changes are available as Home Assistant actions and full history is
     shown in a separate paginated Lovelace card.
+11. Each person has a resettable missed-day sensor backed by persistent,
+    idempotent person/date records.
 
 ## 2. Non-goals (v1)
 
-- No custom time ranges, overdue tracking, or streaks.
+- No custom time ranges or streaks.
 - No YAML configuration.
 - No in-card coin spending controls or general reward-rule editor.
 
@@ -54,6 +57,7 @@ through Home Assistant sensors, actions, and a standalone Lovelace history card.
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
 | **Coin transaction** | An append-only record of a positive or negative coin change, with timestamp, reason, source, resulting balance, and optional HA user ID. |
 | **Daily coin bonus** | One coin for a local date with at least one scheduled chore, only if every scheduled chore is done at the fixed end-of-day cutoff. |
+| **Missed chore day** | One persistent person/date record for a local date with at least one scheduled chore and any scheduled chore incomplete at the cutoff. |
 
 ## 4. Config entries
 
@@ -80,6 +84,7 @@ The integration registers a config flow. The first step asks what to add:
   - one `switch` per chore,
   - one `binary_sensor` ("All chores done") for that person,
   - one `sensor` ("Coins") for that person's current balance,
+  - one `sensor` ("Missed chore days") for that person's missed-day count,
   - all grouped under a **device** named after the person.
 
 ### 4.2 Global sensor entry (`type = "all_done_sensor"`)
@@ -209,6 +214,31 @@ TODO entity ID as frontend metadata.
 - Other future reward conditions can call the same add action. V1 does not
   provide an in-integration reward-rule editor or spend UI.
 
+### 5.5 Missed-day counter
+
+- **Missed-day sensor** (`sensor.<person>_missed_chore_days`)
+  - `unique_id`: `"{entry.entry_id}:missed_days"`.
+  - Read-only numeric state in days, attached to the person's device.
+  - State is the number of persisted missed dates recorded after the person's
+    latest reset. Attributes expose the all-time total, latest missed local
+    date, stable person ID, and reset timestamp when available.
+- The persistent source of truth is a versioned JSON store managed by HA's
+  `Store` helper, separate from config-entry data, Recorder, and the coin
+  ledger. Records contain only stable person ID, local date, and UTC recording
+  timestamp; incomplete chore identities are never retained.
+- The daily coin finalization pass also finalizes missed days. An eligible date
+  with any incomplete scheduled chore produces one person/date record and no
+  automatic coin. Empty schedules produce neither outcome. TODO items do not
+  participate, and repeated finalization is idempotent.
+- `routine_chores.reset_missed_days` accepts a person and stores a reset
+  timestamp. It does not delete date records, so retrying an older date cannot
+  increment the reset counter.
+- Tracking starts when the feature is installed; historical dates and cutoffs
+  missed while HA is offline are not automatically backfilled. Coin backfills
+  do not alter missed-day records.
+- A failed storage write must not change the visible count. One person's write
+  failure does not stop finalization for other people.
+
 ## 6. Data flow (coordinator)
 
 - One `ChoresCoordinator` **per config entry**, constructed with its
@@ -244,9 +274,10 @@ custom_components/routine_chores/
 ├── config_flow.py         # config + options flow, schemas, selectors
 ├── switch.py              # ChoreSwitch (per chore)
 ├── binary_sensor.py       # ChoresCoordinator, per-person + global sensors
-├── sensor.py              # persistent per-person coin balance sensor
+├── sensor.py              # per-person coin balance and missed-day sensors
 ├── ledger.py              # append-only coin transactions in HA Store
-├── coin_services.py       # add/spend/backfill actions and daily bonus
+├── missed_days.py         # idempotent missed person/date records in HA Store
+├── coin_services.py       # coin/reset actions and daily finalization
 ├── websocket.py           # paginated ledger-history endpoint
 ├── people.py              # person entity/name/device resolution helpers
 ├── static.py              # card bundle serving + Lovelace resource registration
@@ -277,12 +308,13 @@ Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
 | HA restart mid-day             | Chores done earlier today stay on; others start off.         |
 | Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
-| Delete person entry            | Entities are removed; the ledger remains keyed to person registry ID. |
-| Eligible day cutoff            | One coin is added once when one or more scheduled chores are all done. |
-| No scheduled chores             | No daily bonus is granted, even though the all-done sensor is on. |
-| HA offline at cutoff            | Automatic bonus is skipped; user may backfill a past eligible date. |
+| Delete person entry            | Entities are removed; persistent stores remain keyed to person registry ID. |
+| Eligible day cutoff            | All done: one coin is added once. Any incomplete: one missed date is recorded once. |
+| No scheduled chores             | No daily bonus or missed day, even though the all-done sensor is on. |
+| HA offline at cutoff            | Automatic finalization is skipped; user may backfill a bonus but not a missed day. |
 | Add/spend coins action          | Ledger records a signed transaction with the supplied reason. |
 | Spend exceeds balance           | Action fails and no ledger transaction is written. |
+| Reset missed days              | Visible count becomes zero; all-time person/date records remain. |
 
 ## 10. Dashboard cards
 
@@ -408,7 +440,8 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   provided.
 - No reconfigure flow; renaming/rescheduling is via options flow, and the
   person assignment cannot be changed after creation.
-- No custom time ranges, overdue tracking, streaks, or statistics.
+- No custom time ranges, streaks, or historical statistics beyond missed-day
+  counts.
 - Dashboard card: "scheduled today" is based on the browser's local time;
   there is no historical date picker, and the visual editor does not support
   reordering persons or per-card icons/area placement.
@@ -417,9 +450,9 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - Automated backend tests use `pytest-homeassistant-custom-component` and cover
   config-flow validation, entry migration, switch schedule/restore/midnight
   behavior, TODO reset failure handling, the TODO midnight listener end to end,
-  all-done sensor summaries, and coin ledger persistence/reward/service
-  behavior. CI runs
-  these tests alongside the frontend build and TypeScript check. Platform
+  all-done sensor summaries, coin ledger behavior, and missed-day persistence,
+  finalization, reset actions, and sensor updates. CI runs these tests alongside
+  the frontend build and TypeScript check. Platform
   lifecycle/coordinator integration tests and browser-level card tests remain
   useful future coverage.
 

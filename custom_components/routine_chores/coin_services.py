@@ -26,11 +26,13 @@ from .const import (
     DOMAIN,
     SERVICE_ADD_COINS,
     SERVICE_BACKFILL_DAILY_BONUS,
+    SERVICE_RESET_MISSED_DAYS,
     SERVICE_SPEND_COINS,
     TYPE_PERSON,
     WEEKDAYS,
 )
 from .ledger import CoinLedger
+from .missed_days import MissedDayStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -163,20 +165,31 @@ async def _async_backfill_daily_bonus(
         raise HomeAssistantError("The daily bonus for that date was already recorded")
 
 
-async def async_award_daily_bonuses(
+async def _async_reset_missed_days(
+    hass: HomeAssistant,
+    missed_days: MissedDayStore,
+    call: ServiceCall,
+) -> None:
+    """Reset a person's visible missed-day count."""
+    entry = _person_config_entry(hass, call.data["person"])
+    await missed_days.async_reset(entry.data[CONF_PERSON_ID])
+
+
+async def async_finalize_daily_chores(
     hass: HomeAssistant,
     ledger: CoinLedger,
+    missed_days: MissedDayStore,
     *,
-    reward_date: date | None = None,
+    finalization_date: date | None = None,
 ) -> None:
-    """Award the fixed bonus to people who finished at least one due chore.
+    """Award a completed day or record one missed day for each person.
 
     This runs at 23:59:59 local time, before the switches reset at midnight.
-    It deliberately does not catch up after a restart; missed days can be
-    explicitly backfilled through the service.
+    It deliberately does not catch up after a restart because completion can no
+    longer be determined reliably after the switches reset.
     """
-    reward_date = reward_date or dt_util.now().date()
-    day_key = WEEKDAYS[reward_date.weekday()]
+    finalization_date = finalization_date or dt_util.now().date()
+    day_key = WEEKDAYS[finalization_date.weekday()]
     registry = er.async_get(hass)
 
     for entry in hass.config_entries.async_entries(DOMAIN):
@@ -190,7 +203,7 @@ async def async_award_daily_bonuses(
         ]
         if not due_chores:
             # The all-done binary sensor is vacuously on on empty days, but
-            # those days never earn coins.
+            # those days never earn coins or count as missed.
             continue
 
         all_done = True
@@ -202,11 +215,18 @@ async def async_award_daily_bonuses(
             if (
                 state is None
                 or state.state != STATE_ON
-                or state.attributes.get("last_done_date") != reward_date.isoformat()
+                or state.attributes.get("last_done_date")
+                != finalization_date.isoformat()
             ):
                 all_done = False
                 break
         if not all_done:
+            try:
+                await missed_days.async_record(
+                    entry.data[CONF_PERSON_ID], finalization_date
+                )
+            except Exception:
+                _LOGGER.exception("Unable to record a missed day for %s", entry.title)
             continue
 
         try:
@@ -219,15 +239,17 @@ async def async_award_daily_bonuses(
                 entry_id=entry.entry_id,
                 idempotency_key=(
                     f"daily_bonus:{entry.data[CONF_PERSON_ID]}:"
-                    f"{reward_date.isoformat()}"
+                    f"{finalization_date.isoformat()}"
                 ),
             )
         except Exception:
             _LOGGER.exception("Unable to award the daily coin bonus to %s", entry.title)
 
 
-def async_register_coin_services(hass: HomeAssistant, ledger: CoinLedger) -> None:
-    """Register add, spend, and backfill actions."""
+def async_register_coin_services(
+    hass: HomeAssistant, ledger: CoinLedger, missed_days: MissedDayStore
+) -> None:
+    """Register coin actions and missed-day counter actions."""
     if not hass.services.has_service(DOMAIN, SERVICE_ADD_COINS):
         async def handle_add(call: ServiceCall) -> None:
             await _async_add_coins(hass, ledger, call)
@@ -275,14 +297,34 @@ def async_register_coin_services(hass: HomeAssistant, ledger: CoinLedger) -> Non
                 }
             ),
         )
+    if not hass.services.has_service(DOMAIN, SERVICE_RESET_MISSED_DAYS):
+        async def handle_reset_missed_days(call: ServiceCall) -> None:
+            await _async_reset_missed_days(hass, missed_days, call)
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_RESET_MISSED_DAYS,
+            handle_reset_missed_days,
+            schema=vol.Schema({vol.Required("person"): _PERSON_SELECTOR}),
+        )
 
 
-def async_track_daily_bonus(hass: HomeAssistant, ledger: CoinLedger):
-    """Run the daily reward check at the final second before local midnight."""
+def async_track_daily_chores(
+    hass: HomeAssistant, ledger: CoinLedger, missed_days: MissedDayStore
+):
+    """Finalize each chore day at the final second before local midnight."""
 
     @callback
     def _handle_cutoff(now: Any) -> None:
-        hass.async_create_task(async_award_daily_bonuses(hass, ledger))
+        finalization_date = dt_util.as_local(now).date()
+        hass.async_create_task(
+            async_finalize_daily_chores(
+                hass,
+                ledger,
+                missed_days,
+                finalization_date=finalization_date,
+            )
+        )
 
     return async_track_time_change(
         hass,

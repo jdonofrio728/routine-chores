@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.routine_chores import coin_services, static
 from custom_components.routine_chores.coin_services import (
-    async_award_daily_bonuses,
+    async_finalize_daily_chores,
     async_register_coin_services,
 )
 from custom_components.routine_chores.const import (
@@ -27,6 +27,7 @@ from custom_components.routine_chores.const import (
     TYPE_PERSON,
 )
 from custom_components.routine_chores.ledger import CoinLedger
+from custom_components.routine_chores.missed_days import MissedDayStore
 from custom_components.routine_chores.websocket import coin_history_response
 
 
@@ -135,10 +136,17 @@ async def test_daily_bonus_requires_scheduled_chores_and_all_done(hass):
 
     ledger = CoinLedger(hass)
     await ledger.async_load()
-    await async_award_daily_bonuses(hass, ledger, reward_date=date(2026, 11, 16))
+    missed_days = MissedDayStore(hass)
+    await missed_days.async_load()
+    await async_finalize_daily_chores(
+        hass, ledger, missed_days, finalization_date=date(2026, 11, 16)
+    )
 
     assert ledger.balance("alex-person") == 0
     assert ledger.balance("sam-person") == 0
+    assert missed_days.all_time_count("alex-person") == 0
+    assert missed_days.all_time_count("sam-person") == 1
+    assert missed_days.last_missed_date("sam-person") == "2026-11-16"
 
 
 async def test_daily_bonus_is_one_coin_once_per_eligible_date(hass):
@@ -166,14 +174,21 @@ async def test_daily_bonus_is_one_coin_once_per_eligible_date(hass):
 
     ledger = CoinLedger(hass)
     await ledger.async_load()
-    await async_award_daily_bonuses(hass, ledger, reward_date=date(2026, 11, 16))
-    await async_award_daily_bonuses(hass, ledger, reward_date=date(2026, 11, 16))
+    missed_days = MissedDayStore(hass)
+    await missed_days.async_load()
+    await async_finalize_daily_chores(
+        hass, ledger, missed_days, finalization_date=date(2026, 11, 16)
+    )
+    await async_finalize_daily_chores(
+        hass, ledger, missed_days, finalization_date=date(2026, 11, 16)
+    )
 
     assert ledger.balance("alex-person") == 1
     transactions, total = ledger.transactions(account_id="alex-person")
     assert total == 1
     assert transactions[0]["amount"] == 1
     assert transactions[0]["source"] == "daily_bonus"
+    assert missed_days.all_time_count("alex-person") == 0
 
 
 async def test_coin_services_add_spend_and_reject_negative_balance(hass):
@@ -197,7 +212,9 @@ async def test_coin_services_add_spend_and_reject_negative_balance(hass):
     ledger = CoinLedger(hass)
     await ledger.async_load()
     hass.data.setdefault(DOMAIN, {})[DATA_COIN_LEDGER] = ledger
-    async_register_coin_services(hass, ledger)
+    missed_days = MissedDayStore(hass)
+    await missed_days.async_load()
+    async_register_coin_services(hass, ledger, missed_days)
 
     await hass.services.async_call(
         DOMAIN,
@@ -266,7 +283,9 @@ async def test_backfill_service_is_once_per_date_and_requires_scheduled_chores(
 
     ledger = CoinLedger(hass)
     await ledger.async_load()
-    async_register_coin_services(hass, ledger)
+    missed_days = MissedDayStore(hass)
+    await missed_days.async_load()
+    async_register_coin_services(hass, ledger, missed_days)
 
     await hass.services.async_call(
         DOMAIN,

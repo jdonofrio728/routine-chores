@@ -2,10 +2,10 @@
 
 One config entry per person holds that person's chores, each with its own
 weekday schedule and time-of-day group, and may link a Home Assistant TODO list
-for the dashboard. It creates one switch per chore, a per-person "all chores
-done" binary sensor, and a coin balance sensor. A persistent transaction ledger
-backs coin actions and the daily completion bonus. A single additional config
-entry can provide a global all-done binary sensor.
+for the dashboard. It creates one switch per chore, per-person "all chores
+done" binary sensors, and coin balance and missed-day sensors. Persistent
+stores back coin actions, daily completion bonuses, and missed-day counts. A
+single additional config entry can provide a global all-done binary sensor.
 """
 
 from __future__ import annotations
@@ -19,13 +19,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_time_change
 
 from . import static
-from .coin_services import async_register_coin_services, async_track_daily_bonus
+from .coin_services import async_register_coin_services, async_track_daily_chores
 from .const import (
     CONF_CHORES,
     CONF_TIME_OF_DAY,
     CONF_TODO_ENTITY,
     CONF_TYPE,
     DATA_COIN_LEDGER,
+    DATA_MISSED_DAY_STORE,
     DOMAIN,
     TIME_OF_DAY_ALL_DAY,
     TIME_OF_DAY_VALUES,
@@ -33,6 +34,7 @@ from .const import (
     TYPE_SENSOR,
 )
 from .ledger import CoinLedger
+from .missed_days import MissedDayStore
 from .websocket import async_register_websocket_api
 
 try:
@@ -63,10 +65,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     ledger = CoinLedger(hass)
     await ledger.async_load()
     domain_data[DATA_COIN_LEDGER] = ledger
-    async_register_coin_services(hass, ledger)
+    missed_days = MissedDayStore(hass)
+    await missed_days.async_load()
+    domain_data[DATA_MISSED_DAY_STORE] = missed_days
+    async_register_coin_services(hass, ledger, missed_days)
     async_register_websocket_api(hass)
-    unsubscribe = async_track_daily_bonus(hass, ledger)
-    domain_data["coin_reward_unsubscribe"] = unsubscribe
+    unsubscribe = async_track_daily_chores(hass, ledger, missed_days)
+    domain_data["daily_chores_unsubscribe"] = unsubscribe
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda event: unsubscribe())
 
     # Don't block setup on the lovelace resource store becoming available.

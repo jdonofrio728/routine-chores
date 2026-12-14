@@ -47,6 +47,9 @@ done.
   provides Home Assistant actions for adding, spending, and backfilling coins,
   plus a separate **Coin Ledger** dashboard card for balances and transaction
   history.
+- Each person also gets a **Missed chore days** sensor. It counts local dates
+  with at least one scheduled routine chore left incomplete at the end-of-day
+  cutoff, and can be reset without deleting the all-time history.
 
 ## Installation
 
@@ -164,6 +167,31 @@ The Coin Ledger visual editor provides the same person filter and palette
 choices as the Routine Chores card. `page_size` controls how many transactions
 are fetched at a time (1–100); older entries load on demand.
 
+## Missed chore days
+
+Each person has a `sensor.<person>_missed_chore_days` entity attached to their
+Routine Chores device. At **23:59:59 local time**, the same finalization pass
+that checks the daily coin bonus records one missed day when at least one
+routine chore was scheduled and any scheduled chore was incomplete. Days with
+no scheduled chores are excluded, multiple incomplete chores still count as
+only one day, and linked TODO items never participate.
+
+The sensor state is the number of missed days since the last reset. Its
+attributes include `all_time_total`, `last_missed_date`, and `reset_at` when
+available. Records contain only the stable person ID and missed date—not which
+chores were incomplete—and are retained across restarts. Recording the same
+person and date more than once has no effect.
+
+Use the `routine_chores.reset_missed_days` action with a `person` entity to set
+the visible counter back to zero. Resetting retains the all-time history and
+prevents an older date from being counted again if finalization is retried.
+
+Missed-day tracking begins when this feature is installed; existing history is
+not backfilled. If Home Assistant is offline at the cutoff, that date is left
+uncounted because completion cannot be reconstructed reliably after the chore
+switches reset. Manually backfilling a daily coin does not change missed-day
+history.
+
 ## Dashboard card
 
 The integration ships two Lovelace cards. **Routine Chores** shows **one
@@ -242,7 +270,7 @@ The compiled card is served by the integration itself at
 `/routine_chores/routine-chores-card.js`, and the Lovelace **resource** is
 registered automatically when you (re)start Home Assistant with the
 integration loaded (storage-managed dashboards, the default). Its URL is
-version-stamped (`/routine_chores/routine-chores-card.js?v=0.4.2`), and each
+version-stamped (`/routine_chores/routine-chores-card.js?v=0.5.0`), and each
 release updates the resource in place so browsers can't keep an old copy of
 the module cached.
 
@@ -250,7 +278,7 @@ If your dashboards are YAML-managed — or registration was not possible, see
 the HA log for a notice — add the resource once by hand:
 
 1. Settings → Dashboards → ⋮ → **Resources** → **Add resource**.
-2. URL: `/routine_chores/routine-chores-card.js?v=0.4.2` (the version suffix
+2. URL: `/routine_chores/routine-chores-card.js?v=0.5.0` (the version suffix
    can be omitted; for YAML-managed resources, update it when upgrading), type
    **JavaScript module**.
 
