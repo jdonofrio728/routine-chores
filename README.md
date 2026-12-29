@@ -143,6 +143,10 @@ The following Home Assistant actions can be used in automations or scripts:
   `YYYY-MM-DD` format. This records the fixed one-coin bonus once for a day
   with scheduled chores; it does not verify completion, so use it to manually
   backfill a missed eligible day.
+- `routine_chores.create_todo` — person, a non-empty item name, and an optional
+  non-negative whole-number coin value (default `0`). It creates a pending item
+  on the person's linked TODO list and can return its provider UID, TODO entity,
+  and configured coin value.
 - `routine_chores.set_todo_coins` — person, TODO item UID, and a non-negative
   whole-number coin value. Use `0` to clear a reward. Rewards can only be
   assigned to pending items, and the list must be linked to exactly one enabled
@@ -161,9 +165,43 @@ actions:
 
 ### TODO item rewards
 
-Create items with Home Assistant's normal `todo.add_item` action, then use
-`todo.get_items` to obtain the provider-assigned `uid`. Assign an optional reward
-with that UID:
+Create a pending item and optionally assign its completion reward in one action:
+
+```yaml
+action: routine_chores.create_todo
+data:
+  person: person.jacob
+  item: "Sweep lemon tree mess"
+  coins: 2
+response_variable: created_todo
+```
+
+The optional response contains:
+
+```yaml
+created_todo:
+  item_uid: "provider-generated-uid"
+  todo_entity: todo.jacob
+  coins: 2
+```
+
+Omit `coins`, or set it to `0`, to create an item without reward metadata. A
+positive value is stored against the new item UID; it does **not** add coins
+immediately. The normal completion reconciliation awards them later. Rewarded
+creation requires the list to be linked to exactly one enabled Routine Chores
+person, just like explicit reward assignment.
+
+Because native `todo.add_item` does not return a UID, the action compares full
+list snapshots before and after creation and requires exactly one new UID. If it
+finds zero or multiple new UIDs, it raises an error rather than guessing; the
+item may already exist. Creation and metadata persistence are not atomic. If
+native creation fails, no reward is written. If the TODO is created but saving
+its reward fails, the TODO remains in place and the error includes its UID when
+known. Retry with `routine_chores.set_todo_coins` instead of creating a duplicate.
+
+Alternatively, create items with Home Assistant's normal `todo.add_item` action,
+use `todo.get_items` to obtain the provider-assigned `uid`, and assign an optional
+reward separately:
 
 ```yaml
 action: routine_chores.set_todo_coins
@@ -185,9 +223,9 @@ can observe it cannot be rewarded automatically.
 Rewards are stored separately from the TODO provider, keyed by the list's
 stable entity-registry ID and item UID. Metadata for deleted items is pruned
 after a successful full-list read; ledger history is retained. There are no
-reward-editing controls in the dashboard, and the assignment action performs
-no administrator check—this follows the integration's trusted-household
-security model. A combined create-and-assign action is intentionally deferred.
+reward-editing controls in the dashboard, and the creation and assignment actions
+perform no administrator check—this follows the integration's trusted-household
+security model.
 
 The ledger card can live on its own dashboard tab. Its person picker and palette
 behavior match the routine dashboard; custom per-person colors are configured

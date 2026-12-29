@@ -40,8 +40,9 @@ scheduled chores.
     shown in a separate paginated Lovelace card.
 11. Each person has a resettable missed-day sensor backed by persistent,
     idempotent person/date records.
-12. Individual pending TODO items may earn an optional, action-assigned,
-    one-time coin reward without adding reward-editing controls to the card.
+12. Individual pending TODO items may be created with an optional one-time coin
+    reward or have one assigned later, without adding reward-editing controls to
+    the card.
 
 ## 2. Non-goals (v1)
 
@@ -49,8 +50,6 @@ scheduled chores.
 - No YAML configuration.
 - No in-card coin spending controls, TODO reward editor, or general reward-rule
   editor.
-- No combined TODO create-and-assign action initially; use `todo.add_item` and
-  `routine_chores.set_todo_coins` separately.
 
 ## 3. Concepts
 
@@ -220,6 +219,9 @@ TODO entity ID as frontend metadata.
 - `routine_chores.backfill_daily_bonus`: person and past local date
   (`YYYY-MM-DD`); adds exactly one coin and rejects duplicate dates and dates
   with no scheduled chores.
+- `routine_chores.create_todo`: person, non-empty item name, and optional
+  non-negative integer `coins` (default zero); creates a pending TODO and
+  supports an optional action response.
 - `routine_chores.set_todo_coins`: person, TODO item UID, and non-negative
   integer `coins`; positive values assign a reward and zero clears it.
 - Other future reward conditions can call the same add action. V1 does not
@@ -233,16 +235,58 @@ TODO entity ID as frontend metadata.
   and provider item UID, with a positive integer coin value. An absent record
   means no reward. Entity and item renames therefore retain the association;
   deleting and recreating an item with a new UID requires a new assignment.
+- `routine_chores.create_todo` resolves the person's linked TODO entity and
+  creates a normal pending item through native `todo.add_item`. `item` is a
+  required non-empty string. `coins` is optional, defaults to zero, and must be
+  a non-negative whole number. Zero creates no reward metadata; a positive value
+  associates the new UID with that value without immediately changing the
+  ledger. Completion reconciliation pays it later under the normal rules.
+
+  ```yaml
+  action: routine_chores.create_todo
+  data:
+    person: person.jacob
+    item: "Sweep lemon tree mess"
+    coins: 2
+  response_variable: created_todo
+  ```
+
+  The action supports an optional response containing the newly identified UID,
+  linked TODO entity, and configured value:
+
+  ```yaml
+  created_todo:
+    item_uid: "provider-generated-uid"
+    todo_entity: todo.jacob
+    coins: 2
+  ```
+
+  Native `todo.add_item` does not return its UID. While holding the existing
+  per-list lock, creation snapshots all valid UIDs, performs a blocking add,
+  fetches the full list again, and subtracts the UID sets. Exactly one new UID
+  is required; summaries are never used as identity. Zero or multiple new UIDs
+  produce an explicit error that the item may exist but cannot be identified
+  reliably. The new item must be pending before a reward can be stored. Reward
+  persistence uses `TodoRewardStore` directly under the list lock rather than
+  recursively calling the assignment action.
+- Creation and reward persistence are not atomic. A failed `todo.add_item` never
+  writes metadata. If creation succeeds but metadata persistence fails, the item
+  remains, no full success is reported, and the error includes the UID when
+  known. It directs the caller to retry with `routine_chores.set_todo_coins`
+  rather than creating a duplicate TODO. Native `todo.add_item` followed by
+  `todo.get_items` and `routine_chores.set_todo_coins` remains available as a
+  separate alternative.
 - `routine_chores.set_todo_coins` resolves the person's linked TODO entity and
   requires a currently existing item UID on that list. Positive values are only
   accepted for `needs_action` items, preventing accidental back-payment of an
   already-completed task. Zero clears the value. Invalid writes leave storage
   unchanged.
-- The action deliberately performs **no user/admin authorization check**. It
+- Both actions deliberately perform **no user/admin authorization check**. They
   may be called by users and userless automations under the trusted-household
   security model. The dashboard exposes no mutation endpoint or reward editor.
 - A rewarded list must be linked to exactly one enabled Routine Chores person.
-  Assignment on a shared list is rejected. Reconciliation skips existing
+  Reward assignment and rewarded creation on a shared list are rejected.
+  Reconciliation skips existing
   metadata while ownership is ambiguous, rather than paying multiple accounts.
 - Completion is reconciled in the backend after TODO entity state changes and
   at entry setup. Thus completion through the routine card, native HA, or an
@@ -264,7 +308,7 @@ TODO entity ID as frontend metadata.
   days, and chore progress totals.
 - The routine dashboard merges read-only values from the authenticated
   `routine_chores/todo_rewards` WebSocket endpoint with TODO items and displays
-  a `🪙 N` badge. There is no combined create-and-assign action in this version.
+  a `🪙 N` badge. It exposes no combined creation or reward-editing controls.
 
 ### 5.6 Missed-day counter
 
@@ -334,7 +378,7 @@ custom_components/routine_chores/
 ├── sensor.py              # per-person coin balance and missed-day sensors
 ├── ledger.py              # append-only coin transactions in HA Store
 ├── missed_days.py         # idempotent missed person/date records in HA Store
-├── todo_rewards.py        # optional TODO values, assignment action, reconciliation
+├── todo_rewards.py        # TODO values, creation/assignment actions, reconciliation
 ├── coin_services.py       # coin/reset actions and daily finalization
 ├── websocket.py           # ledger history and read-only TODO reward endpoints
 ├── people.py              # person entity/name/device resolution helpers
@@ -498,10 +542,9 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 ## 11. Known limitations / future work
 
 - No chore-management services (e.g. `routine_chores.add_chore`) — chores are
-  managed through the config/options flows. Coin add/spend/backfill and TODO
-  reward-assignment actions are provided. A combined TODO create-and-assign
-  action is future work because native `todo.add_item` does not return the new
-  item UID.
+  managed through the config/options flows. Coin add/spend/backfill, combined
+  TODO creation/reward-assignment, and separate TODO reward-assignment actions
+  are provided.
 - No reconfigure flow; renaming/rescheduling is via options flow, and the
   person assignment cannot be changed after creation.
 - No custom time ranges, streaks, or historical statistics beyond missed-day
@@ -514,12 +557,12 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - Automated backend tests use `pytest-homeassistant-custom-component` and cover
   config-flow validation, entry migration, switch schedule/restore/midnight
   behavior, TODO reset failure handling, the TODO midnight listener end to end,
-  TODO reward assignment/persistence/reconciliation/idempotency/shared-list
-  handling, all-done sensor summaries, coin ledger behavior, and missed-day
-  persistence, finalization, reset actions, and sensor updates. CI runs these tests alongside
-  the frontend build and TypeScript check. Platform
-  lifecycle/coordinator integration tests and browser-level card tests remain
-  useful future coverage.
+  TODO creation/reward assignment/persistence/reconciliation/idempotency/
+  shared-list and partial-failure handling, all-done sensor summaries, coin
+  ledger behavior, and missed-day persistence, finalization, reset actions, and
+  sensor updates. CI runs these tests alongside the frontend build and
+  TypeScript check. Platform lifecycle/coordinator integration tests and
+  browser-level card tests remain useful future coverage.
 
 ## HA version notes
 

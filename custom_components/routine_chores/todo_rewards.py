@@ -8,7 +8,7 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall, callback
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
@@ -23,6 +23,7 @@ from .const import (
     CONF_TYPE,
     DATA_TODO_REWARD_LOCKS,
     DOMAIN,
+    SERVICE_CREATE_TODO,
     SERVICE_SET_TODO_COINS,
     TYPE_PERSON,
 )
@@ -215,6 +216,83 @@ async def _async_get_items(
     return [item for item in items if isinstance(item, dict)]
 
 
+def _item_uids(items: list[dict[str, Any]]) -> set[str]:
+    """Return the valid provider UIDs in a TODO item snapshot."""
+    return {
+        item["uid"]
+        for item in items
+        if isinstance(item.get("uid"), str) and item["uid"]
+    }
+
+
+async def async_create_todo(
+    hass: HomeAssistant,
+    store: TodoRewardStore,
+    *,
+    person: str,
+    item: str,
+    coins: int,
+) -> dict[str, Any]:
+    """Create a pending TODO item and optionally assign its completion reward."""
+    entry = _person_config_entry(hass, person)
+    todo_entity = entry.data.get(CONF_TODO_ENTITY)
+    if not todo_entity:
+        raise HomeAssistantError(f"{entry.title} does not have a linked TODO list")
+    if coins and len(_linked_person_entries(hass, todo_entity)) != 1:
+        raise HomeAssistantError(
+            "TODO rewards require the list to be linked to exactly one enabled person"
+        )
+    list_id = _todo_list_registry_id(hass, todo_entity)
+
+    async with _list_lock(hass, list_id):
+        before_uids = _item_uids(await _async_get_items(hass, todo_entity))
+        await hass.services.async_call(
+            "todo",
+            "add_item",
+            {"entity_id": todo_entity, "item": item},
+            blocking=True,
+        )
+        try:
+            after_items = await _async_get_items(hass, todo_entity)
+        except Exception as err:
+            raise HomeAssistantError(
+                f"The TODO item may have been created on {todo_entity}, but its UID "
+                "could not be identified reliably because the list could not be read "
+                "after creation"
+            ) from err
+
+        new_uids = _item_uids(after_items) - before_uids
+        if len(new_uids) != 1:
+            raise HomeAssistantError(
+                f"The TODO item may have been created on {todo_entity}, but its UID "
+                "could not be identified reliably: expected exactly one new UID, "
+                f"found {len(new_uids)}"
+            )
+
+        item_uid = next(iter(new_uids))
+        created_item = next(
+            item for item in after_items if item.get("uid") == item_uid
+        )
+        if created_item.get("status") != "needs_action":
+            raise HomeAssistantError(
+                f"TODO item {item_uid} was created on {todo_entity}, but it is not "
+                "pending; no reward was assigned"
+            )
+
+        if coins:
+            try:
+                await store.async_set(list_id, item_uid, coins)
+            except Exception as err:
+                raise HomeAssistantError(
+                    f"TODO item {item_uid} was created on {todo_entity}, but saving "
+                    "its reward failed. Retry assignment with "
+                    "routine_chores.set_todo_coins instead of creating a duplicate "
+                    "TODO."
+                ) from err
+
+    return {"item_uid": item_uid, "todo_entity": todo_entity, "coins": coins}
+
+
 async def async_set_todo_coins(
     hass: HomeAssistant,
     store: TodoRewardStore,
@@ -337,7 +415,7 @@ def async_track_todo_rewards(
 def async_register_todo_reward_service(
     hass: HomeAssistant, store: TodoRewardStore
 ) -> None:
-    """Register the intentionally unprotected TODO reward assignment action."""
+    """Register the intentionally unprotected TODO creation and reward actions."""
     if hass.services.has_service(DOMAIN, SERVICE_SET_TODO_COINS):
         return
 
@@ -347,6 +425,15 @@ def async_register_todo_reward_service(
             store,
             person=call.data["person"],
             item_uid=call.data["item_uid"],
+            coins=call.data["coins"],
+        )
+
+    async def handle_create_todo(call: ServiceCall) -> dict[str, Any]:
+        return await async_create_todo(
+            hass,
+            store,
+            person=call.data["person"],
+            item=call.data["item"],
             coins=call.data["coins"],
         )
 
@@ -361,4 +448,17 @@ def async_register_todo_reward_service(
                 vol.Required("coins"): _non_negative_integer,
             }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        handle_create_todo,
+        schema=vol.Schema(
+            {
+                vol.Required("person"): _PERSON_SELECTOR,
+                vol.Required("item"): vol.All(str, vol.Length(min=1)),
+                vol.Optional("coins", default=0): _non_negative_integer,
+            }
+        ),
+        supports_response=SupportsResponse.OPTIONAL,
     )

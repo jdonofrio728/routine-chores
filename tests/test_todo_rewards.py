@@ -16,6 +16,7 @@ from custom_components.routine_chores.const import (
     DATA_COIN_LEDGER,
     DATA_TODO_REWARD_STORE,
     DOMAIN,
+    SERVICE_CREATE_TODO,
     SERVICE_SET_TODO_COINS,
     TYPE_PERSON,
 )
@@ -92,6 +93,32 @@ def _register_items(hass, items: list[dict], *, entity_id: str = "todo.daily"):
     return state
 
 
+def _register_add_item(hass, state, *, entity_id: str = "todo.daily"):
+    """Register a controllable fake todo.add_item implementation."""
+    state.setdefault("add_calls", [])
+    state.setdefault("next_uid", 1)
+
+    async def add_item(call):
+        state["add_calls"].append(dict(call.data))
+        if state.get("add_fail"):
+            raise HomeAssistantError("Unable to add TODO item")
+
+        new_uids = state.pop("add_uids", None)
+        if new_uids is None:
+            new_uids = [f"new-{state['next_uid']}"]
+            state["next_uid"] += 1
+        for uid in new_uids:
+            state["items"].append(
+                {
+                    "uid": uid,
+                    "summary": call.data["item"],
+                    "status": state.get("created_status", "needs_action"),
+                }
+            )
+
+    hass.services.async_register("todo", "add_item", add_item)
+
+
 async def test_todo_reward_store_persists_and_clears_values(hass):
     """Optional values survive reloads and zero removes the association."""
     store = TodoRewardStore(hass)
@@ -165,6 +192,291 @@ async def test_set_todo_coins_validates_item_and_completion_state(hass):
         )
     assert store.rewards(list_id) == {}
     assert entry.data[CONF_TODO_ENTITY] == "todo.daily"
+
+
+async def test_create_todo_without_reward_returns_response(hass):
+    """Omitting coins creates a normal pending TODO without reward metadata."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(
+        hass,
+        [{"uid": "existing", "summary": "Existing", "status": "needs_action"}],
+    )
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        {"person": person.entity_id, "item": "Sweep lemon tree mess"},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response == {
+        "item_uid": "new-1",
+        "todo_entity": "todo.daily",
+        "coins": 0,
+    }
+    assert state["items"][-1] == {
+        "uid": "new-1",
+        "summary": "Sweep lemon tree mess",
+        "status": "needs_action",
+    }
+    assert store.rewards(list_id) == {}
+
+
+async def test_create_rewarded_todo_persists_uid_without_immediate_payment(hass):
+    """A rewarded creation uses the new UID despite a duplicate summary."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(
+        hass,
+        [
+            {
+                "uid": "same-summary",
+                "summary": "Sweep lemon tree mess",
+                "status": "needs_action",
+            }
+        ],
+    )
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    ledger = CoinLedger(hass)
+    await ledger.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        {
+            "person": person.entity_id,
+            "item": "Sweep lemon tree mess",
+            "coins": 2,
+        },
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response == {
+        "item_uid": "new-1",
+        "todo_entity": "todo.daily",
+        "coins": 2,
+    }
+    assert store.rewards(list_id) == {"new-1": 2}
+    assert ledger.balance("alex-person") == 0
+    _transactions, total = ledger.transactions(account_id="alex-person")
+    assert total == 0
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"item": ""},
+        {"item": "Valid", "coins": -1},
+        {"item": "Valid", "coins": 1.5},
+        {"item": "Valid", "coins": "1.5"},
+        {"item": "Valid", "coins": True},
+    ],
+)
+async def test_create_todo_rejects_invalid_item_and_coins(hass, data):
+    """Invalid names and coin values fail before reading or creating items."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    with pytest.raises(vol.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": person.entity_id, **data},
+            blocking=True,
+        )
+
+    assert state["add_calls"] == []
+    assert state["items"] == []
+    assert store.rewards(list_id) == {}
+
+
+async def test_create_todo_requires_linked_list(hass):
+    """Creation fails clearly when the person has no linked TODO list."""
+    person, _entry = _person(hass, todo_entity=None)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    with pytest.raises(HomeAssistantError, match="does not have a linked TODO list"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": person.entity_id, "item": "Dishes"},
+            blocking=True,
+        )
+
+
+async def test_create_rewarded_todo_rejects_ambiguous_shared_list(hass):
+    """Only unrewarded creation is allowed when reward ownership is ambiguous."""
+    alex, _alex_entry = _person(hass, name="alex")
+    _sam, _sam_entry = _person(hass, name="sam")
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    with pytest.raises(HomeAssistantError, match="exactly one enabled person"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": alex.entity_id, "item": "Shared", "coins": 2},
+            blocking=True,
+        )
+    assert state["add_calls"] == []
+    assert store.rewards(list_id) == {}
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        {"person": alex.entity_id, "item": "Shared"},
+        blocking=True,
+        return_response=True,
+    )
+    assert response["item_uid"] == "new-1"
+    assert store.rewards(list_id) == {}
+
+
+async def test_create_todo_add_failure_does_not_write_metadata(hass):
+    """A failed native creation leaves both the list and reward store unchanged."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    state["add_fail"] = True
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    with pytest.raises(HomeAssistantError, match="Unable to add TODO item"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": person.entity_id, "item": "Dishes", "coins": 3},
+            blocking=True,
+        )
+
+    assert state["items"] == []
+    assert store.rewards(list_id) == {}
+
+
+@pytest.mark.parametrize(
+    "new_uids",
+    [[], ["first-new", "second-new"]],
+    ids=["zero-new-uids", "multiple-new-uids"],
+)
+async def test_create_todo_rejects_unreliable_uid_detection(hass, new_uids):
+    """Zero or multiple new UIDs never result in a guessed reward assignment."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    state["add_uids"] = new_uids
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    with pytest.raises(
+        HomeAssistantError, match="UID could not be identified reliably"
+    ) as exc_info:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": person.entity_id, "item": "Dishes", "coins": 3},
+            blocking=True,
+        )
+
+    assert "may have been created" in str(exc_info.value)
+    assert f"found {len(new_uids)}" in str(exc_info.value)
+    assert [item["uid"] for item in state["items"]] == new_uids
+    assert store.rewards(list_id) == {}
+
+
+async def test_create_todo_metadata_failure_preserves_item_and_reports_uid(
+    hass, monkeypatch
+):
+    """A metadata failure reports partial success without deleting the TODO."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    async def fail_save(_data):
+        raise OSError("Storage unavailable")
+
+    monkeypatch.setattr(store._store, "async_save", fail_save)
+
+    with pytest.raises(HomeAssistantError) as exc_info:
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {"person": person.entity_id, "item": "Dishes", "coins": 4},
+            blocking=True,
+        )
+
+    message = str(exc_info.value)
+    assert "new-1" in message
+    assert "was created" in message
+    assert "saving its reward failed" in message
+    assert "routine_chores.set_todo_coins" in message
+    assert "instead of creating a duplicate TODO" in message
+    assert [item["uid"] for item in state["items"]] == ["new-1"]
+    assert store.rewards(list_id) == {}
+
+
+async def test_created_todo_completion_awards_exactly_once(hass):
+    """Existing reconciliation pays a newly created rewarded item only once."""
+    person, entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    ledger = CoinLedger(hass)
+    await ledger.async_load()
+    async_register_todo_reward_service(hass, store)
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        {"person": person.entity_id, "item": "Dishes", "coins": 3},
+        blocking=True,
+        return_response=True,
+    )
+    item_uid = response["item_uid"]
+    await async_reconcile_todo_rewards(hass, entry, store, ledger)
+    assert ledger.balance("alex-person") == 0
+
+    state["items"][0]["status"] = "completed"
+    await async_reconcile_todo_rewards(hass, entry, store, ledger)
+    await async_reconcile_todo_rewards(hass, entry, store, ledger)
+
+    assert ledger.balance("alex-person") == 3
+    transactions, total = ledger.transactions(account_id="alex-person")
+    assert total == 1
+    assert transactions[0]["reason"] == "Completed TODO: Dishes"
+    assert transactions[0]["idempotency_key"] == (
+        f"todo_completion:{list_id}:{item_uid}"
+    )
 
 
 async def test_completion_awards_only_once_and_deleted_metadata_is_pruned(hass):
