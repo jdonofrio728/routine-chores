@@ -4,8 +4,9 @@ One config entry per person holds that person's chores, each with its own
 weekday schedule and time-of-day group, and may link a Home Assistant TODO list
 for the dashboard. It creates one switch per chore, per-person "all chores
 done" binary sensors, and coin balance and missed-day sensors. Persistent
-stores back coin actions, daily completion bonuses, and missed-day counts. A
-single additional config entry can provide a global all-done binary sensor.
+stores back coin actions, daily completion bonuses, optional TODO item rewards,
+and missed-day counts. A single additional config entry can provide a global
+all-done binary sensor.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .const import (
     CONF_TYPE,
     DATA_COIN_LEDGER,
     DATA_MISSED_DAY_STORE,
+    DATA_TODO_REWARD_STORE,
     DOMAIN,
     TIME_OF_DAY_ALL_DAY,
     TIME_OF_DAY_VALUES,
@@ -35,6 +37,12 @@ from .const import (
 )
 from .ledger import CoinLedger
 from .missed_days import MissedDayStore
+from .todo_rewards import (
+    TodoRewardStore,
+    async_reconcile_todo_rewards,
+    async_register_todo_reward_service,
+    async_track_todo_rewards,
+)
 from .websocket import async_register_websocket_api
 
 try:
@@ -68,7 +76,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     missed_days = MissedDayStore(hass)
     await missed_days.async_load()
     domain_data[DATA_MISSED_DAY_STORE] = missed_days
+    todo_rewards = TodoRewardStore(hass)
+    await todo_rewards.async_load()
+    domain_data[DATA_TODO_REWARD_STORE] = todo_rewards
     async_register_coin_services(hass, ledger, missed_days)
+    async_register_todo_reward_service(hass, todo_rewards)
     async_register_websocket_api(hass)
     unsubscribe = async_track_daily_chores(hass, ledger, missed_days)
     domain_data["daily_chores_unsubscribe"] = unsubscribe
@@ -98,8 +110,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if todo_entity := entry.data.get(CONF_TODO_ENTITY):
         @callback
         def handle_todo_midnight(now) -> None:
-            """Reset this person's linked TODO list at local midnight."""
-            _handle_todo_midnight(hass, todo_entity, entry.title, now)
+            """Reward and then reset this person's linked TODO list at midnight."""
+            _handle_todo_midnight(hass, entry, now)
 
         entry.async_on_unload(
             async_track_time_change(
@@ -112,6 +124,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
     await hass.config_entries.async_forward_entry_setups(entry, list(platforms))
+
+    if todo_entity:
+        todo_rewards = hass.data[DOMAIN][DATA_TODO_REWARD_STORE]
+        ledger = hass.data[DOMAIN][DATA_COIN_LEDGER]
+        entry.async_on_unload(
+            async_track_todo_rewards(hass, entry, todo_rewards, ledger)
+        )
+        hass.async_create_task(
+            async_reconcile_todo_rewards(hass, entry, todo_rewards, ledger)
+        )
     return True
 
 
@@ -150,12 +172,21 @@ async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> Non
 
 
 @callback
-def _handle_todo_midnight(
-    hass: HomeAssistant, todo_entity: str, person_name: str, now
-) -> None:
-    """Remove completed items from a person's linked TODO list at midnight."""
-    hass.async_create_task(
-        _async_clear_completed_todos(hass, todo_entity, person_name)
+def _handle_todo_midnight(hass: HomeAssistant, entry: ConfigEntry, now) -> None:
+    """Reconcile rewards before removing completed TODO items at midnight."""
+    hass.async_create_task(_async_finish_todo_day(hass, entry))
+
+
+async def _async_finish_todo_day(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Award completed items before the midnight cleanup can delete them."""
+    await async_reconcile_todo_rewards(
+        hass,
+        entry,
+        hass.data[DOMAIN][DATA_TODO_REWARD_STORE],
+        hass.data[DOMAIN][DATA_COIN_LEDGER],
+    )
+    await _async_clear_completed_todos(
+        hass, entry.data[CONF_TODO_ENTITY], entry.title
     )
 
 

@@ -16,7 +16,9 @@ done.
 - Each person can optionally link a Home Assistant **TODO list**. In the
   routine dashboard, its items appear in a separate **TODO** section and can be
   checked off there or in Home Assistant. Completed items are removed from the
-  list at local midnight; incomplete items are left alone.
+  list at local midnight; incomplete items are left alone. Individual pending
+  items can optionally earn a one-time coin reward, shown as a read-only coin
+  badge in the dashboard.
 - Each chore creates a **switch** entity that:
   - is only *available* on its scheduled days (it disappears/greys out on other
     days),
@@ -42,7 +44,8 @@ done.
 - Each person also gets a persistent **coin balance**. A one-coin daily bonus
   is recorded at the end of the local day when they completed at least one
   scheduled chore and all of that day's scheduled chores are done. Linked TODO
-  items do not count.
+  items do not count toward this daily bonus; their optional per-item rewards
+  are independent.
 - Coin changes are stored in a full transaction ledger. The integration
   provides Home Assistant actions for adding, spending, and backfilling coins,
   plus a separate **Coin Ledger** dashboard card for balances and transaction
@@ -91,9 +94,10 @@ npm run build
 ```
 
 The backend tests cover config flows, entry migration, switch restore/reset
-behavior, all-done sensor summaries, and coin ledger/reward behavior. CI runs
-these checks on pushes and pull requests, verifies that the committed card
-bundle matches its source, and validates the repository with HACS and hassfest.
+behavior, all-done sensor summaries, TODO cleanup and per-item rewards, and
+coin ledger/reward behavior. CI runs these checks on pushes and pull requests,
+verifies that the committed card bundle matches its source, and validates the
+repository with HACS and hassfest.
 
 ## Usage
 
@@ -127,8 +131,8 @@ its timestamp, amount, reason, and resulting balance.
 At **23:59:59 local time**, the integration checks the day before the chore
 switches reset. A person earns **1 coin** only when at least one routine chore
 was scheduled and all such chores were marked done. Linked TODO items are
-excluded. If Home Assistant is offline at the cutoff, the automatic reward is
-skipped.
+excluded from this daily bonus. If Home Assistant is offline at the cutoff, the
+automatic reward is skipped.
 
 The following Home Assistant actions can be used in automations or scripts:
 
@@ -139,6 +143,10 @@ The following Home Assistant actions can be used in automations or scripts:
   `YYYY-MM-DD` format. This records the fixed one-coin bonus once for a day
   with scheduled chores; it does not verify completion, so use it to manually
   backfill a missed eligible day.
+- `routine_chores.set_todo_coins` — person, TODO item UID, and a non-negative
+  whole-number coin value. Use `0` to clear a reward. Rewards can only be
+  assigned to pending items, and the list must be linked to exactly one enabled
+  Routine Chores person so its coin account is unambiguous.
 
 Example:
 
@@ -150,6 +158,36 @@ actions:
       amount: 2
       reason: Helped with an extra task
 ```
+
+### TODO item rewards
+
+Create items with Home Assistant's normal `todo.add_item` action, then use
+`todo.get_items` to obtain the provider-assigned `uid`. Assign an optional reward
+with that UID:
+
+```yaml
+action: routine_chores.set_todo_coins
+data:
+  person: person.alex
+  item_uid: "provider-generated-uid"
+  coins: 2
+```
+
+Completing a rewarded item records a transaction such as **+2 coins — Completed
+TODO: Empty dishwasher**, whether completion happens in the routine dashboard,
+native Home Assistant, or an automation. Each item UID is paid only once:
+reopening and recompleting it neither removes nor repeats the reward. Changing
+or clearing its configured value never changes an existing transaction. If HA
+was offline during completion, reconciliation awards the item on restart when
+the completed item is still available. An item completed and deleted before HA
+can observe it cannot be rewarded automatically.
+
+Rewards are stored separately from the TODO provider, keyed by the list's
+stable entity-registry ID and item UID. Metadata for deleted items is pruned
+after a successful full-list read; ledger history is retained. There are no
+reward-editing controls in the dashboard, and the assignment action performs
+no administrator check—this follows the integration's trusted-household
+security model. A combined create-and-assign action is intentionally deferred.
 
 The ledger card can live on its own dashboard tab. Its person picker and palette
 behavior match the routine dashboard; custom per-person colors are configured
@@ -208,10 +246,12 @@ unchanged for existing dashboards.
 
 The routine layout also has a separate **TODO** section for the linked lists.
 Pending and completed items stay visible (completed items are checked); the
-TODO filter pill can show that section by itself. At local midnight, completed
-items are removed from linked lists, while incomplete items stay unchanged.
-The linked list's Home Assistant integration must support deleting completed
-items for the cleanup to succeed.
+TODO filter pill can show that section by itself. Optional rewards appear as
+read-only **🪙 N** badges; rewards are managed only through the action above.
+At local midnight, completed items are reconciled for rewards and then removed
+from linked lists, while incomplete items stay unchanged. The linked list's
+Home Assistant integration must support deleting completed items for the
+cleanup to succeed.
 
 ```yaml
 type: custom:routine-chores-card

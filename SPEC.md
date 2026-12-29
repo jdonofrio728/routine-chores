@@ -8,10 +8,12 @@ Routine Chores turns recurring household chores into Home Assistant switch
 entities, scoped to persons, with per-chore weekday schedules and time-of-day
 groups, automatic daily reset, and binary sensors that indicate when chores are
 done. A person may also link a Home Assistant TODO list for the routine
-dashboard; these items do not participate in chore sensors or coin rewards.
-Each person also has a persistent coin balance and transaction ledger, exposed
-through Home Assistant sensors, actions, and a standalone Lovelace history card.
-A persistent missed-day counter records dates with incomplete scheduled chores.
+dashboard. TODO items do not participate in chore sensors or the daily bonus,
+but a pending item may have an optional one-time coin reward assigned through
+an action. Each person also has a persistent coin balance and transaction ledger,
+exposed through Home Assistant sensors, actions, and a standalone Lovelace
+history card. A persistent missed-day counter records dates with incomplete
+scheduled chores.
 
 ---
 
@@ -38,12 +40,17 @@ A persistent missed-day counter records dates with incomplete scheduled chores.
     shown in a separate paginated Lovelace card.
 11. Each person has a resettable missed-day sensor backed by persistent,
     idempotent person/date records.
+12. Individual pending TODO items may earn an optional, action-assigned,
+    one-time coin reward without adding reward-editing controls to the card.
 
 ## 2. Non-goals (v1)
 
 - No custom time ranges or streaks.
 - No YAML configuration.
-- No in-card coin spending controls or general reward-rule editor.
+- No in-card coin spending controls, TODO reward editor, or general reward-rule
+  editor.
+- No combined TODO create-and-assign action initially; use `todo.add_item` and
+  `routine_chores.set_todo_coins` separately.
 
 ## 3. Concepts
 
@@ -51,7 +58,8 @@ A persistent missed-day counter records dates with incomplete scheduled chores.
 | ----------- | ----------------------------------------------------------------------- |
 | **Person**  | A config entry bound to an HA `person.*` entity. Holds a chore list and may link one HA TODO list. |
 | **Chore**   | `{id, name, days, time_of_day}` — `id` is a stable random hex string; `days` is a list of weekday keys; `time_of_day` is `morning`, `evening`, or `all_day`. |
-| **TODO item** | An item from the person's linked HA `todo.*` entity. Completed items are removed from the list at local midnight; incomplete items are unchanged. |
+| **TODO item** | An item from the person's linked HA `todo.*` entity. Completed items are rewarded, when configured, and removed at local midnight; incomplete items are unchanged. |
+| **TODO reward** | An optional positive coin value stored by stable TODO list registry ID and item UID. Absence means no reward; each item UID is paid at most once. |
 | **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
 | **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
@@ -193,8 +201,9 @@ TODO entity ID as frontend metadata.
 - The automatic daily bonus is checked at **23:59:59 local time**, before the
   midnight switch reset. It is one coin only when at least one chore is
   scheduled that day and all scheduled chores are on with `last_done_date`
-  equal to that local date. TODO items never participate. Missed cutoffs are
-  skipped rather than caught up on restart.
+  equal to that local date. TODO items never participate in this daily bonus;
+  their independent per-item rewards do not affect eligibility. Missed cutoffs
+  are skipped rather than caught up on restart.
 - A backfill action records the fixed one-coin bonus for a past date with at
   least one currently configured chore scheduled on that weekday. It is
   idempotent per person and local date; the user is responsible for confirming
@@ -211,10 +220,53 @@ TODO entity ID as frontend metadata.
 - `routine_chores.backfill_daily_bonus`: person and past local date
   (`YYYY-MM-DD`); adds exactly one coin and rejects duplicate dates and dates
   with no scheduled chores.
+- `routine_chores.set_todo_coins`: person, TODO item UID, and non-negative
+  integer `coins`; positive values assign a reward and zero clears it.
 - Other future reward conditions can call the same add action. V1 does not
   provide an in-integration reward-rule editor or spend UI.
 
-### 5.5 Missed-day counter
+### 5.5 Optional TODO item rewards
+
+- **Persistent source of truth:** a versioned JSON store managed by HA's
+  `Store` helper, separate from the TODO provider, config entries, Recorder,
+  and coin ledger. Records are nested by the TODO entity's stable registry ID
+  and provider item UID, with a positive integer coin value. An absent record
+  means no reward. Entity and item renames therefore retain the association;
+  deleting and recreating an item with a new UID requires a new assignment.
+- `routine_chores.set_todo_coins` resolves the person's linked TODO entity and
+  requires a currently existing item UID on that list. Positive values are only
+  accepted for `needs_action` items, preventing accidental back-payment of an
+  already-completed task. Zero clears the value. Invalid writes leave storage
+  unchanged.
+- The action deliberately performs **no user/admin authorization check**. It
+  may be called by users and userless automations under the trusted-household
+  security model. The dashboard exposes no mutation endpoint or reward editor.
+- A rewarded list must be linked to exactly one enabled Routine Chores person.
+  Assignment on a shared list is rejected. Reconciliation skips existing
+  metadata while ownership is ambiguous, rather than paying multiple accounts.
+- Completion is reconciled in the backend after TODO entity state changes and
+  at entry setup. Thus completion through the routine card, native HA, or an
+  automation has identical behavior. A completed item still present at startup
+  is paid if its idempotency key is absent, covering completion while HA was
+  offline. An item completed and deleted before a successful observation cannot
+  be rewarded automatically.
+- Payment calls `CoinLedger.async_apply()` with source `todo_completion`, reason
+  `Completed TODO: <summary>`, and idempotency key
+  `todo_completion:<list-registry-id>:<item-uid>`. Duplicate events and repeated
+  reconciliation cannot pay twice. Reopening does not revoke coins, and
+  recompleting the same UID does not pay again. Later edits or clearing do not
+  alter an existing ledger transaction.
+- Midnight finalization reconciles rewards **before** completed-item deletion.
+  After any successful full-list fetch, metadata unchanged since the snapshot
+  may be pruned for UIDs no longer present. Failed fetches never prune metadata;
+  pruning never deletes ledger history.
+- TODO rewards are independent of chore all-done sensors, daily bonuses, missed
+  days, and chore progress totals.
+- The routine dashboard merges read-only values from the authenticated
+  `routine_chores/todo_rewards` WebSocket endpoint with TODO items and displays
+  a `🪙 N` badge. There is no combined create-and-assign action in this version.
+
+### 5.6 Missed-day counter
 
 - **Missed-day sensor** (`sensor.<person>_missed_chore_days`)
   - `unique_id`: `"{entry.entry_id}:missed_days"`.
@@ -259,6 +311,11 @@ TODO entity ID as frontend metadata.
 - Initial load uses a plain `coordinator.async_refresh()` (never raises), not
   `async_config_entry_first_refresh()`, so setup cannot fail due to entry
   state.
+- Linked TODO entities have entry-scoped state-change listeners for reward
+  reconciliation. Assignment and reconciliation for the same stable list ID
+  share an asyncio lock; the ledger remains the final duplicate-payment guard.
+  Entry setup schedules an initial reconciliation without making setup depend
+  on TODO provider availability.
 
 ## 7. File layout
 
@@ -277,8 +334,9 @@ custom_components/routine_chores/
 ├── sensor.py              # per-person coin balance and missed-day sensors
 ├── ledger.py              # append-only coin transactions in HA Store
 ├── missed_days.py         # idempotent missed person/date records in HA Store
+├── todo_rewards.py        # optional TODO values, assignment action, reconciliation
 ├── coin_services.py       # coin/reset actions and daily finalization
-├── websocket.py           # paginated ledger-history endpoint
+├── websocket.py           # ledger history and read-only TODO reward endpoints
 ├── people.py              # person entity/name/device resolution helpers
 ├── static.py              # card bundle serving + Lovelace resource registration
 ├── frontend/dist/         # compiled dashboard card bundle (committed)
@@ -303,8 +361,10 @@ Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
 | Toggle all of a person's chores| Person's all-done sensor turns on.                           |
 | Toggle everyone's chores       | Global sensor turns on (if added).                           |
 | Midnight (local)               | All chore switches reset off; sensors recompute.             |
-| Complete a TODO item           | It stays checked on the linked HA TODO list and in the routine dashboard. |
-| Midnight (linked TODO list)    | Completed items are removed; incomplete items are unchanged. |
+| Complete a TODO item           | It stays checked; any configured optional reward is added to the ledger once. |
+| Assign TODO coins action       | Stores an optional value for a pending UID; zero clears it; shared lists are rejected. |
+| Reopen/recomplete rewarded TODO| No ledger reversal and no second payment for the same UID. |
+| Midnight (linked TODO list)    | Completed items are rewarded/reconciled, then removed; incomplete items are unchanged. |
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
 | HA restart mid-day             | Chores done earlier today stay on; others start off.         |
 | Delete chore                   | Switch and registry entry removed; re-adding same name creates a fresh entity. |
@@ -374,10 +434,12 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   visible.
 - The routine dashboard also displays linked TODO items in a separate **TODO**
   section and adds a TODO filter pill. Items stay checked after completion and
-  can be toggled back to pending. At local midnight, completed items on linked
-  lists are removed; incomplete items are left unchanged. The linked TODO
-  integration must support deleting completed items. The original people-widget
-  layout does not display TODO items.
+  can be toggled back to pending. Read-only coin values are fetched alongside
+  items from `routine_chores/todo_rewards` and rendered as badges; the card has
+  no assignment controls. At local midnight, completed items on linked lists
+  are reconciled and removed; incomplete items are left unchanged. The linked
+  TODO integration must support deleting completed items. The original
+  people-widget layout does not display TODO items.
 
 ### Card options
 
@@ -436,8 +498,10 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 ## 11. Known limitations / future work
 
 - No chore-management services (e.g. `routine_chores.add_chore`) — chores are
-  managed through the config/options flows. Coin add/spend/backfill actions are
-  provided.
+  managed through the config/options flows. Coin add/spend/backfill and TODO
+  reward-assignment actions are provided. A combined TODO create-and-assign
+  action is future work because native `todo.add_item` does not return the new
+  item UID.
 - No reconfigure flow; renaming/rescheduling is via options flow, and the
   person assignment cannot be changed after creation.
 - No custom time ranges, streaks, or historical statistics beyond missed-day
@@ -450,8 +514,9 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - Automated backend tests use `pytest-homeassistant-custom-component` and cover
   config-flow validation, entry migration, switch schedule/restore/midnight
   behavior, TODO reset failure handling, the TODO midnight listener end to end,
-  all-done sensor summaries, coin ledger behavior, and missed-day persistence,
-  finalization, reset actions, and sensor updates. CI runs these tests alongside
+  TODO reward assignment/persistence/reconciliation/idempotency/shared-list
+  handling, all-done sensor summaries, coin ledger behavior, and missed-day
+  persistence, finalization, reset actions, and sensor updates. CI runs these tests alongside
   the frontend build and TypeScript check. Platform
   lifecycle/coordinator integration tests and browser-level card tests remain
   useful future coverage.

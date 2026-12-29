@@ -12,10 +12,13 @@ SERVICE_ADD_COINS = "add_coins"
 SERVICE_SPEND_COINS = "spend_coins"
 SERVICE_BACKFILL_DAILY_BONUS = "backfill_daily_bonus"
 SERVICE_RESET_MISSED_DAYS = "reset_missed_days"
+SERVICE_SET_TODO_COINS = "set_todo_coins"
 
 # Shared runtime data keys.
 DATA_COIN_LEDGER = "coin_ledger"
 DATA_MISSED_DAY_STORE = "missed_day_store"
+DATA_TODO_REWARD_STORE = "todo_reward_store"
+DATA_TODO_REWARD_LOCKS = "todo_reward_locks"
 
 # One fixed coin for a completed chore day.
 DAILY_BONUS_COINS = 1

@@ -37,6 +37,7 @@ export class RoutineDashboard extends LitElement {
     _selectedPersonId: { state: true },
     _activeGroup: { state: true },
     _todoItems: { state: true },
+    _todoRewards: { state: true },
     _todoLoading: { state: true },
     _todoErrors: { state: true },
   };
@@ -47,6 +48,7 @@ export class RoutineDashboard extends LitElement {
   private _selectedPersonId = "all";
   private _activeGroup: RoutineGroup | null = null;
   private _todoItems = new Map<string, TodoItemView[]>();
+  private _todoRewards = new Map<string, Record<string, number>>();
   private _todoLoading = new Set<string>();
   private _todoErrors = new Map<string, string>();
   private _todoVersions = new Map<string, string>();
@@ -234,7 +236,7 @@ export class RoutineDashboard extends LitElement {
       cursor: wait;
     }
     .todo-check {
-      order: 1;
+      order: 2;
       display: grid;
       flex: none;
       width: 32px;
@@ -268,6 +270,18 @@ export class RoutineDashboard extends LitElement {
       text-overflow: ellipsis;
       font-size: 1.02em;
       font-weight: 500;
+    }
+    .todo-reward {
+      order: 1;
+      flex: none;
+      margin-right: 8px;
+      margin-left: 12px;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--routine-sun) 20%, transparent);
+      font-size: 0.88em;
+      font-weight: 600;
+      white-space: nowrap;
     }
     .todo-error {
       color: var(--error-color, #b3261e);
@@ -419,14 +433,23 @@ export class RoutineDashboard extends LitElement {
     this._todoErrors = errors;
 
     try {
-      const result = await hass.callService(
-        "todo",
-        "get_items",
-        { entity_id: entityId, status: ["needs_action", "completed"] },
-        undefined,
-        false,
-        true
-      );
+      const rewardsRequest = hass
+        .callWS<{ rewards?: Record<string, unknown> }>({
+          type: "routine_chores/todo_rewards",
+          entity_id: entityId,
+        })
+        .catch(() => undefined);
+      const [result, rewardsResponse] = await Promise.all([
+        hass.callService(
+          "todo",
+          "get_items",
+          { entity_id: entityId, status: ["needs_action", "completed"] },
+          undefined,
+          false,
+          true
+        ),
+        rewardsRequest,
+      ]);
       const response = result.response as
         | Record<string, { items?: unknown }>
         | undefined;
@@ -443,6 +466,15 @@ export class RoutineDashboard extends LitElement {
           )
         : [];
       this._todoItems = new Map(this._todoItems).set(entityId, items);
+      if (rewardsResponse) {
+        const rewards = Object.fromEntries(
+          Object.entries(rewardsResponse.rewards ?? {}).filter(
+            ([, coins]) =>
+              typeof coins === "number" && Number.isInteger(coins) && coins > 0
+          )
+        ) as Record<string, number>;
+        this._todoRewards = new Map(this._todoRewards).set(entityId, rewards);
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Unable to load this TODO list.";
@@ -614,18 +646,23 @@ export class RoutineDashboard extends LitElement {
                         <div class="chores">
                           ${todos.map(({ person, entityId, item, label }) => {
                             const done = item.status === "completed";
+                            const coins = this._todoRewards.get(entityId)?.[item.uid];
                             const actionId = `${entityId}:${item.uid}`;
+                            const rewardLabel = coins ? `: ${coins} coins` : "";
                             return html`
                               <button
                                 class="todo-row ${done ? "done" : ""}"
                                 style=${`--person-accent: ${this._personPalette(person).accent}`}
                                 aria-pressed=${done}
-                                aria-label=${`${label}: ${done ? "completed" : "not completed"}`}
+                                aria-label=${`${label}${rewardLabel}: ${done ? "completed" : "not completed"}`}
                                 ?disabled=${this._todoPendingActions.has(actionId)}
                                 @click=${() => this._toggleTodo(entityId, item)}
                               >
                                 <span class="todo-check" aria-hidden="true">${done ? "✓" : nothing}</span>
                                 <span class="todo-label">${label}</span>
+                                ${coins
+                                  ? html`<span class="todo-reward" title="Coin reward">🪙 ${coins}</span>`
+                                  : nothing}
                               </button>
                             `;
                           })}

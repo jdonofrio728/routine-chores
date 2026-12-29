@@ -82,3 +82,30 @@ reset_missed_days:
         entity:
           filter:
             domain: person
+set_todo_coins:
+  name: Set TODO coins
+  description: Assign or clear the optional one-time coin reward for an item on a person's linked TODO list.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person whose linked TODO list contains the item.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person
+    item_uid:
+      name: Item UID
+      description: The stable provider UID returned by todo.get_items for this item.
+      required: true
+      selector:
+        text:
+    coins:
+      name: Coins
+      description: Coins to award on completion. Use 0 to clear the reward.
+      required: true
+      selector:
+        number:
+          min: 0
+          step: 1
+          mode: box

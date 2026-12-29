@@ -1,15 +1,19 @@
-"""WebSocket API for paginated coin transaction history."""
+"""WebSocket APIs for coin history and read-only TODO reward values."""
 
 from __future__ import annotations
 
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_PERSON_ID,
+    CONF_TODO_ENTITY,
     CONF_TYPE,
     DATA_COIN_LEDGER,
+    DATA_TODO_REWARD_STORE,
     DOMAIN,
     TYPE_PERSON,
 )
@@ -80,6 +84,32 @@ def coin_history_response(hass, ledger, msg):
     }
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/todo_rewards",
+        vol.Required("entity_id"): cv.entity_domain("todo"),
+    }
+)
+@websocket_api.callback
+def websocket_todo_rewards(hass, connection, msg):
+    """Return read-only coin values for one linked TODO list."""
+    registry_entry = er.async_get(hass).async_get(msg["entity_id"])
+    linked_entries = [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.data.get(CONF_TYPE) == TYPE_PERSON
+        and not entry.disabled_by
+        and entry.data.get(CONF_TODO_ENTITY) == msg["entity_id"]
+    ]
+    rewards = (
+        hass.data[DOMAIN][DATA_TODO_REWARD_STORE].rewards(registry_entry.id)
+        if registry_entry and len(linked_entries) == 1
+        else {}
+    )
+    connection.send_result(msg["id"], {"rewards": rewards})
+
+
 def async_register_websocket_api(hass: HomeAssistant) -> None:
-    """Register the history endpoint."""
+    """Register the history and read-only TODO reward endpoints."""
     websocket_api.async_register_command(hass, websocket_coin_transactions)
+    websocket_api.async_register_command(hass, websocket_todo_rewards)
