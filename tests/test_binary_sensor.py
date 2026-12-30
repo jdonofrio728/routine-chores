@@ -12,6 +12,7 @@ from custom_components.routine_chores.binary_sensor import (
     _summary_attributes,
 )
 from custom_components.routine_chores.const import (
+    CONF_PERSON_ID,
     CONF_TODO_ENTITY,
     TIME_OF_DAY_ALL_DAY,
     TIME_OF_DAY_EVENING,
@@ -138,20 +139,33 @@ def test_person_sensor_is_off_for_a_remaining_scheduled_chore():
     assert sensor.is_on is False
 
 
-def test_todo_entity_is_metadata_not_part_of_chore_summary():
-    """The TODO link is exposed separately and never changes chore totals."""
+def test_dashboard_metadata_is_not_part_of_chore_summary(monkeypatch):
+    """Person and TODO metadata are exposed without changing chore totals."""
+    monkeypatch.setattr(
+        binary_sensor_module,
+        "async_get_person_entity_id",
+        lambda hass, person_id: "person.alex",
+    )
+
     class PersonSensorProbe:
         _statuses = PersonAllChoresDoneSensor._statuses
         extra_state_attributes = PersonAllChoresDoneSensor.extra_state_attributes
 
         def __init__(self):
+            self.hass = SimpleNamespace()
             self._entry = SimpleNamespace(
-                entry_id="person-alex", data={CONF_TODO_ENTITY: "todo.daily"}
+                entry_id="person-alex",
+                data={
+                    CONF_PERSON_ID: "alex-person-registry-id",
+                    CONF_TODO_ENTITY: "todo.daily",
+                },
             )
             self.coordinator = SimpleNamespace(data=[_status("Dishes", done=True)])
 
     attrs = PersonSensorProbe().extra_state_attributes
 
+    assert attrs[CONF_PERSON_ID] == "alex-person-registry-id"
+    assert attrs["person_entity"] == "person.alex"
     assert attrs[CONF_TODO_ENTITY] == "todo.daily"
     assert attrs["total_chores"] == 1
     assert attrs["done_chores"] == 1

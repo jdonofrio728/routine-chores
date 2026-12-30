@@ -24,8 +24,7 @@ from typing import Any
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_STATE_CHANGED, STATE_ON
-from homeassistant.core import Event, HomeAssistant, State, callback
-from homeassistant.core import split_entity_id
+from homeassistant.core import Event, HomeAssistant, State, callback, split_entity_id
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -37,13 +36,13 @@ from homeassistant.helpers.update_coordinator import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_CHORES,
     CONF_CHORE_ID,
+    CONF_CHORES,
     CONF_DAYS,
     CONF_NAME,
     CONF_PERSON_ID,
-    CONF_TODO_ENTITY,
     CONF_TIME_OF_DAY,
+    CONF_TODO_ENTITY,
     CONF_TYPE,
     DOMAIN,
     TIME_OF_DAY_ALL_DAY,
@@ -52,7 +51,11 @@ from .const import (
     TYPE_SENSOR,
     WEEKDAYS,
 )
-from .people import async_get_person_device_info, async_get_person_name
+from .people import (
+    async_get_person_device_info,
+    async_get_person_entity_id,
+    async_get_person_name,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +66,7 @@ ATTR_TOTAL_CHORES = "total_chores"
 ATTR_DONE_CHORES = "done_chores"
 ATTR_REMAINING_CHORES = "remaining_chores"
 ATTR_CHORES_BY_TIME_OF_DAY = "chores_by_time_of_day"
+ATTR_PERSON_ENTITY = "person_entity"
 
 
 @dataclass(slots=True)
@@ -321,6 +325,12 @@ class PersonAllChoresDoneSensor(CoordinatorEntity, BinarySensorEntity):
         """Expose a summary of this person's chores for today."""
         statuses = self._statuses()
         attributes = _summary_attributes(statuses)
+        # Stable and current person identifiers let dashboard actions resolve
+        # their target without depending on the coin sensor being available.
+        person_id = self._entry.data[CONF_PERSON_ID]
+        attributes[CONF_PERSON_ID] = person_id
+        if person_entity := async_get_person_entity_id(self.hass, person_id):
+            attributes[ATTR_PERSON_ENTITY] = person_entity
         # This is only dashboard metadata; TODO items never enter chore totals.
         if todo_entity := self._entry.data.get(CONF_TODO_ENTITY):
             attributes[CONF_TODO_ENTITY] = todo_entity

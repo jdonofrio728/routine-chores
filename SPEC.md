@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.6.0
+**Version:** 0.6.1
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.11 (see [HA version notes](#ha-version-notes))
 
@@ -176,8 +176,9 @@ The integration registers a config flow. The first step asks what to add:
 ### 5.2 All-done binary sensors
 
 Both sensors share the same completion semantics and chore-summary attributes;
-they differ in scope. The per-person sensor also exposes the optional linked
-TODO entity ID as frontend metadata.
+they differ in scope. The per-person sensor also exposes the stable `person_id`,
+current registry-resolved `person_entity`, and optional linked TODO entity ID as
+frontend metadata.
 
 - **Per-person** (`binary_sensor.<person>_all_chores_done`)
   - `unique_id`: `"{entry.entry_id}:all_done"`.
@@ -198,7 +199,9 @@ TODO entity ID as frontend metadata.
   - Chores not scheduled today are excluded from completion state and totals.
   - TODO item status and content are never included in sensor states, chore
     totals, remaining-chore lists, or time-of-day summaries. The per-person
-    sensor exposes only the linked `todo_entity` ID as dashboard metadata.
+    sensor's additional `person_id`, `person_entity`, and `todo_entity`
+    attributes are dashboard metadata only. `person_entity` is resolved by the
+    backend entity registry, so claiming does not depend on coin sensor state.
 
 ### 5.3 Coin balance and transaction ledger
 
@@ -613,8 +616,9 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   persons: [Alex, Sam]
   ```
 - Reuses the All/person avatar picker, automatic palettes, optional `persons`
-  filter, and per-card `person_colors`. It resolves the selected person's stable
-  registry account back to the current `person.*` entity for the claim action.
+  filter, and per-card `person_colors`. It reads the backend-provided stable
+  `person_id` and current `person_entity` for the claim action, with the older
+  coin-sensor/registry lookup retained only as a compatibility fallback.
 - Fetches only `needs_action` items and read-only reward metadata. Pending items
   show a summary, optional `🪙 N` badge, and Claim button. The card never marks
   shared items complete and has no creation or reward editor.

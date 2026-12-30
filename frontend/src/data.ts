@@ -183,18 +183,35 @@ export function collectPeople(
       if (view) chores.push(view);
     }
     const todaysChores = chores.filter((c) => c.scheduledToday);
-    const todoEntity = Object.entries(hass.entities ?? {}).reduce<string | undefined>(
-      (linkedEntity, [entityId, entity]) => {
-        if (linkedEntity || !entityId.startsWith("binary_sensor.") || entity.device_id !== device.id) {
-          return linkedEntity;
-        }
-        const linkedTodo = hass.states[entityId]?.attributes.todo_entity;
-        return typeof linkedTodo === "string" && linkedTodo.startsWith("todo.")
-          ? linkedTodo
-          : undefined;
-      },
-      undefined
-    );
+    const personMetadata = Object.entries(hass.entities ?? {}).reduce<{
+      todoEntity?: string;
+      personEntityId?: string;
+      personAccountId?: string;
+    }>((metadata, [entityId, entity]) => {
+      if (!entityId.startsWith("binary_sensor.") || entity.device_id !== device.id) {
+        return metadata;
+      }
+      const attributes = hass.states[entityId]?.attributes;
+      const linkedTodo = attributes?.todo_entity;
+      const linkedPerson = attributes?.person_entity;
+      const personAccountId = attributes?.person_id;
+      return {
+        todoEntity:
+          metadata.todoEntity ??
+          (typeof linkedTodo === "string" && linkedTodo.startsWith("todo.")
+            ? linkedTodo
+            : undefined),
+        personEntityId:
+          metadata.personEntityId ??
+          (typeof linkedPerson === "string" && linkedPerson.startsWith("person.")
+            ? linkedPerson
+            : undefined),
+        personAccountId:
+          metadata.personAccountId ??
+          (typeof personAccountId === "string" ? personAccountId : undefined),
+      };
+    }, {});
+    const todoEntity = personMetadata.todoEntity;
     const coinEntityId = Object.entries(hass.entities ?? {}).find(
       ([, entity]) =>
         entity.device_id === device.id &&
@@ -202,9 +219,10 @@ export function collectPeople(
     )?.[0];
     const coinState = coinEntityId ? hass.states[coinEntityId] : undefined;
     const coinAccountId =
-      typeof coinState?.attributes.person_id === "string"
+      personMetadata.personAccountId ??
+      (typeof coinState?.attributes.person_id === "string"
         ? coinState.attributes.person_id
-        : undefined;
+        : undefined);
     const coinValue = coinState
       ? Number(coinState.state)
       : Number.NaN;
@@ -214,7 +232,8 @@ export function collectPeople(
       coinEntityId,
       coinAccountId,
       coinBalance: Number.isFinite(coinValue) ? coinValue : undefined,
-      personEntityId: personEntity(hass, coinAccountId),
+      personEntityId:
+        personMetadata.personEntityId ?? personEntity(hass, coinAccountId),
       name,
       avatarUrl: personAvatar(hass, name),
       todoEntity,
