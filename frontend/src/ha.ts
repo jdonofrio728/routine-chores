@@ -133,3 +133,9 @@ export interface SharedCardConfig {
   /** Optional accent palette per person, matching the Routine Chores card. */
   person_colors?: Record<string, PersonColorScheme>;
 }
+
+export interface AddSharedCardConfig {
+  type: "custom:routine-chores-add-shared-card";
+  /** Optional card header; defaults to "Add Shared Chore". */
+  title?: string;
+}

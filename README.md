@@ -274,11 +274,28 @@ data:
 response_variable: created_shared_todo
 ```
 
-You can also use native `todo.add_item`, obtain the UID with `todo.get_items`,
-and assign a value with `routine_chores.set_shared_todo_coins`. There are no
-creation or reward-editing controls in the dashboard.
+For quick creation from a dashboard, add the standalone **Add Shared Chore**
+card:
 
-Add the standalone card:
+```yaml
+type: custom:routine-chores-add-shared-card
+title: Add Shared Chore
+```
+
+The form discovers the configured shared TODO list and provides a chore-name
+field, an optional non-negative whole-number coin value, and an **Add chore**
+button. It trims the name, prevents duplicate submissions while the action is
+running, and supports Enter-to-submit. Successful submissions clear the name,
+reset coins to `0`, and return focus to the name field. Errors preserve the
+entered values. If no shared list is configured, the card explains how to add
+one instead of showing an unusable form. Its visual editor supports the optional
+title.
+
+You can also use native `todo.add_item`, obtain the UID with `todo.get_items`,
+and assign a value with `routine_chores.set_shared_todo_coins`. The dashboard
+has no reward-editing controls after creation.
+
+Add the standalone **Shared Chores** claiming card:
 
 ```yaml
 type: custom:routine-chores-shared-card
@@ -335,7 +352,7 @@ history.
 
 ## Dashboard card
 
-The integration ships three Lovelace cards. **Routine Chores** shows **one
+The integration ships four Lovelace cards. **Routine Chores** shows **one
 widget per person**: today's chores as tappable chips (tap to mark done /
 not done), a per-person "done" counter, and — on chores not scheduled today —
 they're greyed out with a tooltip explaining their full weekly schedule.
@@ -408,6 +425,7 @@ and colors their avatar indicator and chore rows in the `routine` layout.
 The Coin Ledger and Shared Chores cards provide the same palette settings and
 person picker. The Shared Chores editor supports its title, person filter, and
 palettes; claiming is described in [Shared chores and claiming](#shared-chores-and-claiming).
+The Add Shared Chore editor supports only its optional title.
 
 ### Installing the card (usually automatic)
 

@@ -14,6 +14,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import {
   DOMAIN,
+  type AddSharedCardConfig,
   type CardConfig,
   type HomeAssistant,
   type LedgerCardConfig,
@@ -27,6 +28,7 @@ import {
 const CARD_TYPE = "custom:routine-chores-card";
 const LEDGER_CARD_TYPE = "custom:routine-chores-ledger-card";
 const SHARED_CARD_TYPE = "custom:routine-chores-shared-card";
+const ADD_SHARED_CARD_TYPE = "custom:routine-chores-add-shared-card";
 
 /**
  * How long to wait for `ha-form` to be defined before rendering the editor
@@ -65,7 +67,7 @@ async function ensureHaFormDefined(): Promise<void> {
 
 /** Create the editor element, with `ha-form` guaranteed to be loadable. */
 export async function getEditorElement(
-  cardMode: "routine" | "ledger" | "shared" = "routine"
+  cardMode: "routine" | "ledger" | "shared" | "add-shared" = "routine"
 ): Promise<HTMLElement> {
   await ensureHaFormDefined();
   const editor = document.createElement(
@@ -100,8 +102,12 @@ export class CardEditor extends LitElement {
   };
 
   hass?: HomeAssistant;
-  cardMode: "routine" | "ledger" | "shared" = "routine";
-  private _config?: CardConfig | LedgerCardConfig | SharedCardConfig;
+  cardMode: "routine" | "ledger" | "shared" | "add-shared" = "routine";
+  private _config?:
+    | CardConfig
+    | LedgerCardConfig
+    | SharedCardConfig
+    | AddSharedCardConfig;
 
   static styles = css`
     :host {
@@ -110,7 +116,9 @@ export class CardEditor extends LitElement {
   `;
 
   /** Called by Home Assistant's card editor with the card configuration. */
-  setConfig(config: CardConfig | LedgerCardConfig | SharedCardConfig): void {
+  setConfig(
+    config: CardConfig | LedgerCardConfig | SharedCardConfig | AddSharedCardConfig
+  ): void {
     this._config = config;
     this.requestUpdate();
   }
@@ -140,16 +148,18 @@ export class CardEditor extends LitElement {
         selector: { number: { min: 1, max: 100, step: 1, mode: "box" } },
       });
     }
-    schema.push(
-      {
-        name: "persons",
-        selector: { select: { multiple: true, options: this._personOptions() } },
-      },
-      ...this._personColorFields().map(({ field }) => ({
-        name: field,
-        selector: { select: { options: PERSON_COLOR_OPTIONS } },
-      }))
-    );
+    if (this.cardMode !== "add-shared") {
+      schema.push(
+        {
+          name: "persons",
+          selector: { select: { multiple: true, options: this._personOptions() } },
+        },
+        ...this._personColorFields().map(({ field }) => ({
+          name: field,
+          selector: { select: { options: PERSON_COLOR_OPTIONS } },
+        }))
+      );
+    }
     return schema;
   }
 
@@ -179,9 +189,13 @@ export class CardEditor extends LitElement {
   /** Value fed to the form, normalized from the card config. */
   private get _formValue(): Record<string, unknown> {
     const config = this._config;
+    const peopleConfig =
+      this.cardMode === "add-shared"
+        ? undefined
+        : (config as CardConfig | LedgerCardConfig | SharedCardConfig | undefined);
     const value: Record<string, unknown> = {
       title: typeof config?.title === "string" ? config.title : "",
-      persons: Array.isArray(config?.persons) ? config.persons : [],
+      persons: Array.isArray(peopleConfig?.persons) ? peopleConfig.persons : [],
     };
     if (this.cardMode === "routine") {
       const routineConfig = config as CardConfig | undefined;
@@ -191,9 +205,11 @@ export class CardEditor extends LitElement {
       const ledgerConfig = config as LedgerCardConfig | undefined;
       value.page_size = ledgerConfig?.page_size ?? 20;
     }
-    for (const { field, personName } of this._personColorFields()) {
-      const scheme = config?.person_colors?.[personName];
-      value[field] = isPersonColorScheme(scheme) ? scheme : "auto";
+    if (this.cardMode !== "add-shared") {
+      for (const { field, personName } of this._personColorFields()) {
+        const scheme = peopleConfig?.person_colors?.[personName];
+        value[field] = isPersonColorScheme(scheme) ? scheme : "auto";
+      }
     }
     return value;
   }
@@ -215,14 +231,20 @@ export class CardEditor extends LitElement {
 
     // Rebuild the config from the form, keeping YAML minimal: defaults are
     // omitted rather than written out.
-    const config: CardConfig | LedgerCardConfig | SharedCardConfig = {
+    const config:
+      | CardConfig
+      | LedgerCardConfig
+      | SharedCardConfig
+      | AddSharedCardConfig = {
       type:
         this.cardMode === "routine"
           ? CARD_TYPE
           : this.cardMode === "ledger"
             ? LEDGER_CARD_TYPE
-            : SHARED_CARD_TYPE,
-    } as CardConfig | LedgerCardConfig | SharedCardConfig;
+            : this.cardMode === "shared"
+              ? SHARED_CARD_TYPE
+              : ADD_SHARED_CARD_TYPE,
+    } as CardConfig | LedgerCardConfig | SharedCardConfig | AddSharedCardConfig;
     if (typeof value.title === "string" && value.title.trim() !== "") {
       config.title = value.title.trim();
     }
@@ -241,27 +263,37 @@ export class CardEditor extends LitElement {
     ) {
       (config as LedgerCardConfig).page_size = value.page_size;
     }
-    if (Array.isArray(value.persons) && value.persons.length > 0) {
-      config.persons = value.persons.map(String);
-    }
+    if (this.cardMode !== "add-shared") {
+      const peopleConfig = config as CardConfig | LedgerCardConfig | SharedCardConfig;
+      const previousConfig = this._config as
+        | CardConfig
+        | LedgerCardConfig
+        | SharedCardConfig
+        | undefined;
+      if (Array.isArray(value.persons) && value.persons.length > 0) {
+        peopleConfig.persons = value.persons.map(String);
+      }
 
-    const colorFields = this._personColorFields();
-    const knownPeople = new Set(colorFields.map(({ personName }) => personName));
-    const personColors: NonNullable<CardConfig["person_colors"]> = {};
-    // Keep colors for people not currently available in the device registry.
-    for (const [personName, scheme] of Object.entries(this._config?.person_colors ?? {})) {
-      if (!knownPeople.has(personName) && isPersonColorScheme(scheme)) {
-        personColors[personName] = scheme;
+      const colorFields = this._personColorFields();
+      const knownPeople = new Set(colorFields.map(({ personName }) => personName));
+      const personColors: NonNullable<CardConfig["person_colors"]> = {};
+      // Keep colors for people not currently available in the device registry.
+      for (const [personName, scheme] of Object.entries(
+        previousConfig?.person_colors ?? {}
+      )) {
+        if (!knownPeople.has(personName) && isPersonColorScheme(scheme)) {
+          personColors[personName] = scheme;
+        }
       }
-    }
-    for (const { field, personName } of colorFields) {
-      const scheme = value[field];
-      if (isPersonColorScheme(scheme)) {
-        personColors[personName] = scheme;
+      for (const { field, personName } of colorFields) {
+        const scheme = value[field];
+        if (isPersonColorScheme(scheme)) {
+          personColors[personName] = scheme;
+        }
       }
-    }
-    if (Object.keys(personColors).length > 0) {
-      config.person_colors = personColors;
+      if (Object.keys(personColors).length > 0) {
+        peopleConfig.person_colors = personColors;
+      }
     }
 
     this.dispatchEvent(

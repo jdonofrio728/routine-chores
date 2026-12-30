@@ -12,9 +12,10 @@ dashboard. TODO items do not participate in chore sensors or the daily bonus,
 but a pending item may have an optional one-time coin reward assigned through
 an action. Each person also has a persistent coin balance and transaction ledger,
 exposed through Home Assistant sensors, actions, and a standalone Lovelace
-history card. A dedicated shared TODO list supports claiming chores and their
-optional rewards into personal lists through a standalone claiming card. A
-persistent missed-day counter records dates with incomplete scheduled chores.
+history card. A dedicated shared TODO list supports creating chores with optional
+rewards through a standalone form and claiming them into personal lists through
+a separate claiming card. A persistent missed-day counter records dates with
+incomplete scheduled chores.
 
 ---
 
@@ -44,7 +45,8 @@ persistent missed-day counter records dates with incomplete scheduled chores.
 12. Individual pending TODO items may be created with an optional one-time coin
     reward or have one assigned later, without adding reward-editing controls to
     the card.
-13. A dedicated shared TODO list exposes pending chores in a standalone card;
+13. A dedicated shared TODO list supports creating chores with optional rewards
+    in a standalone form and exposes pending chores in a separate claiming card;
     selecting a person and claiming moves the item and reward into that person's
     linked list for completion.
 
@@ -371,7 +373,8 @@ frontend metadata.
   `routine_chores/todo_rewards` endpoint returns shared-list values in addition
   to unambiguous personal-list values.
 - Shared actions follow the same trusted-household model as personal TODO
-  actions; the card has no creation or reward editor.
+  actions. A dedicated creation card calls `create_shared_todo`; the claiming
+  card has no creation or reward editor.
 
 ### 5.7 Missed-day counter
 
@@ -472,6 +475,7 @@ Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
 | Complete a TODO item           | It stays checked; any configured optional reward is added to the ledger once. |
 | Assign TODO coins action       | Stores an optional value for a pending UID; zero clears it; lists linked to multiple people are rejected. |
 | Assign shared TODO coins       | Stores a pending shared UID's value without paying any account. |
+| Add shared TODO via card       | Creates a pending shared item with its optional coin value.   |
 | Claim shared TODO              | The item and reward move to the selected person's list; the shared original is removed. |
 | Complete claimed TODO          | The transferred value is paid once under normal personal TODO rules. |
 | Midnight (shared TODO list)    | No Routine Chores cleanup or reconciliation runs. |
@@ -632,6 +636,28 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - The visual editor supports title, person filter, and palettes. The routine and
   people layouts do not gain a separate shared section; claimed items appear in
   the existing personal TODO display.
+
+### Add Shared Chore card (`routine-chores-add-shared-card`)
+
+- A standalone creation form for the configured shared TODO list:
+  ```yaml
+  type: custom:routine-chores-add-shared-card
+  title: Add Shared Chore
+  ```
+- The authenticated `routine_chores/shared_todo` WebSocket endpoint discovers
+  the destination and its current friendly name is shown in the form. Missing
+  configuration produces setup guidance; discovery failures provide an error and
+  retry action.
+- The required chore name is trimmed before submission. Coins are optional,
+  default to zero, and must be a non-negative whole number. Submitting calls
+  `routine_chores.create_shared_todo` with `item` and `coins`; no person or
+  destination selector is needed.
+- Pending submissions disable the form to prevent duplicate action calls.
+  Success clears the name, resets coins to zero, displays confirmation, and
+  returns focus to the name input. Failure retains both values and displays the
+  action error. Native form semantics provide labels and Enter-to-submit.
+- The visual editor supports only the optional title; person filters and
+  palettes do not apply.
 
 ## 11. Known limitations / future work
 
