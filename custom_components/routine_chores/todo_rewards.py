@@ -242,6 +242,26 @@ async def async_create_todo(
         raise HomeAssistantError(
             "TODO rewards require the list to be linked to exactly one enabled person"
         )
+    return await async_create_todo_on_list(
+        hass,
+        store,
+        todo_entity=todo_entity,
+        item=item,
+        coins=coins,
+        reward_service="routine_chores.set_todo_coins",
+    )
+
+
+async def async_create_todo_on_list(
+    hass: HomeAssistant,
+    store: TodoRewardStore,
+    *,
+    todo_entity: str,
+    item: str,
+    coins: int,
+    reward_service: str,
+) -> dict[str, Any]:
+    """Create an item on a validated list and reliably identify its new UID."""
     list_id = _todo_list_registry_id(hass, todo_entity)
 
     async with _list_lock(hass, list_id):
@@ -285,9 +305,8 @@ async def async_create_todo(
             except Exception as err:
                 raise HomeAssistantError(
                     f"TODO item {item_uid} was created on {todo_entity}, but saving "
-                    "its reward failed. Retry assignment with "
-                    "routine_chores.set_todo_coins instead of creating a duplicate "
-                    "TODO."
+                    f"its reward failed. Retry assignment with {reward_service} "
+                    "instead of creating a duplicate TODO."
                 ) from err
 
     return {"item_uid": item_uid, "todo_entity": todo_entity, "coins": coins}
@@ -310,6 +329,24 @@ async def async_set_todo_coins(
         raise HomeAssistantError(
             "TODO rewards require the list to be linked to exactly one enabled person"
         )
+    await async_set_todo_coins_on_list(
+        hass,
+        store,
+        todo_entity=todo_entity,
+        item_uid=item_uid,
+        coins=coins,
+    )
+
+
+async def async_set_todo_coins_on_list(
+    hass: HomeAssistant,
+    store: TodoRewardStore,
+    *,
+    todo_entity: str,
+    item_uid: str,
+    coins: int,
+) -> None:
+    """Assign or clear a reward on a validated TODO list."""
     list_id = _todo_list_registry_id(hass, todo_entity)
 
     async with _list_lock(hass, list_id):

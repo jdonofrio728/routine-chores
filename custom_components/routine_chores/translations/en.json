@@ -26,6 +26,16 @@
           "time_of_day": "Choose Morning, Evening, or All Day. Existing chores default to All Day."
         }
       },
+      "shared": {
+        "title": "Shared Chores",
+        "description": "Link one dedicated Home Assistant TODO list. Anyone can claim its pending items into their personal TODO list from the Shared Chores dashboard card.",
+        "data": {
+          "todo_entity": "Shared TODO list"
+        },
+        "data_description": {
+          "todo_entity": "This list is reserved for shared chores and cannot also be linked to a person. Completed items on it are never rewarded or removed by Routine Chores."
+        }
+      },
       "sensor": {
         "title": "All chores done",
         "description": "Create a binary sensor that turns on when every chore scheduled for today is done, for all persons.",
@@ -41,7 +51,9 @@
       "name_required": "A name is required.",
       "at_least_one_day": "Select at least one day of the week.",
       "invalid_person": "Select a valid person.",
-      "duplicate_name": "This person already has a chore with that name in that time-of-day group."
+      "duplicate_name": "This person already has a chore with that name in that time-of-day group.",
+      "todo_in_use": "This TODO list is already linked to a person. Choose a dedicated shared list.",
+      "shared_todo": "This TODO list is reserved for shared chores. Choose a different personal list."
     },
     "abort": {
       "already_configured": "This entry already exists."
@@ -49,7 +61,9 @@
   },
   "options": {
     "error": {
-      "select_at_least_one": "Select at least one chore to remove."
+      "select_at_least_one": "Select at least one chore to remove.",
+      "todo_in_use": "This TODO list is already linked to a person. Choose a dedicated shared list.",
+      "shared_todo": "This TODO list is reserved for shared chores. Choose a different personal list."
     },
     "step": {
       "init": {
@@ -59,6 +73,13 @@
           "add": "Add a chore",
           "remove": "Remove chores",
           "edit_select": "Edit a chore"
+        }
+      },
+      "shared": {
+        "title": "Shared TODO list",
+        "description": "Choose the dedicated Home Assistant TODO list whose pending chores family members can claim.",
+        "data": {
+          "todo_entity": "Shared TODO list"
         }
       },
       "todo": {

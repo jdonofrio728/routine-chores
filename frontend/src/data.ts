@@ -41,6 +41,8 @@ export interface PersonView {
   /** Person-registry ID used as the durable ledger account key. */
   coinAccountId?: string;
   coinBalance?: number;
+  /** Current Home Assistant person entity for the stable account ID. */
+  personEntityId?: string;
   /** Person's display name (device name). */
   name: string;
   /** Person entity image, if a same-name HA person entity is available. */
@@ -113,6 +115,25 @@ function isRoutineChoresDevice(identifiers: unknown): boolean {
   return identifiers.some(
     (pair) => Array.isArray(pair) && pair[0] === DOMAIN
   );
+}
+
+/** Resolve the current person entity without relying on a renameable entity ID. */
+function personEntity(
+  hass: HomeAssistant,
+  accountId: string | undefined
+): string | undefined {
+  if (!accountId) return undefined;
+  const registered = Object.entries(hass.entities ?? {}).find(
+    ([entityId, entity]) =>
+      entityId.startsWith("person.") && entity.unique_id === accountId
+  )?.[0];
+  if (registered) return registered;
+
+  // Older or partially restored registries may not expose the entry yet.
+  return Object.values(hass.states).find(
+    (state) =>
+      state.entity_id.startsWith("person.") && state.attributes.id === accountId
+  )?.entity_id;
 }
 
 /** Resolve a person's image when the person and device display names match. */
@@ -193,6 +214,7 @@ export function collectPeople(
       coinEntityId,
       coinAccountId,
       coinBalance: Number.isFinite(coinValue) ? coinValue : undefined,
+      personEntityId: personEntity(hass, coinAccountId),
       name,
       avatarUrl: personAvatar(hass, name),
       todoEntity,

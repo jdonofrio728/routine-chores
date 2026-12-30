@@ -1,6 +1,6 @@
 # Routine Chores — Specification
 
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Domain:** `routine_chores`
 **Target:** Home Assistant 2026.11 (see [HA version notes](#ha-version-notes))
 
@@ -12,8 +12,9 @@ dashboard. TODO items do not participate in chore sensors or the daily bonus,
 but a pending item may have an optional one-time coin reward assigned through
 an action. Each person also has a persistent coin balance and transaction ledger,
 exposed through Home Assistant sensors, actions, and a standalone Lovelace
-history card. A persistent missed-day counter records dates with incomplete
-scheduled chores.
+history card. A dedicated shared TODO list supports claiming chores and their
+optional rewards into personal lists through a standalone claiming card. A
+persistent missed-day counter records dates with incomplete scheduled chores.
 
 ---
 
@@ -43,6 +44,9 @@ scheduled chores.
 12. Individual pending TODO items may be created with an optional one-time coin
     reward or have one assigned later, without adding reward-editing controls to
     the card.
+13. A dedicated shared TODO list exposes pending chores in a standalone card;
+    selecting a person and claiming moves the item and reward into that person's
+    linked list for completion.
 
 ## 2. Non-goals (v1)
 
@@ -59,6 +63,7 @@ scheduled chores.
 | **Chore**   | `{id, name, days, time_of_day}` — `id` is a stable random hex string; `days` is a list of weekday keys; `time_of_day` is `morning`, `evening`, or `all_day`. |
 | **TODO item** | An item from the person's linked HA `todo.*` entity. Completed items are rewarded, when configured, and removed at local midnight; incomplete items are unchanged. |
 | **TODO reward** | An optional positive coin value stored by stable TODO list registry ID and item UID. Absence means no reward; each item UID is paid at most once. |
+| **Shared TODO item** | A pending item on the singleton dedicated shared list. It cannot pay coins directly; claiming moves its summary and reward to one person's list. |
 | **Weekday** | `mon, tue, wed, thu, fri, sat, sun` — indexed to `datetime.weekday()` (Monday = 0). Local time via `homeassistant.util.dt.now()`. |
 | **Time of day** | One display group per chore: `morning`, `evening`, or `all_day`; independent of weekday schedule. |
 | **Done**    | A chore's switch is `on` **and** its `last_done_date` attribute equals today. |
@@ -94,7 +99,18 @@ The integration registers a config flow. The first step asks what to add:
   - one `sensor` ("Missed chore days") for that person's missed-day count,
   - all grouped under a **device** named after the person.
 
-### 4.2 Global sensor entry (`type = "all_done_sensor"`)
+### 4.2 Shared chores entry (`type = "shared_chores"`)
+
+- **Config step:** one required HA `todo.*` entity selector.
+- **Data:** `{"type": "shared_chores", "todo_entity": "todo.shared"}`.
+- **Uniqueness:** `unique_id` = `"shared_chores"` → only one may exist.
+- The selected list is dedicated: config and options flows reject a list already
+  linked to a person, and person flows reject the configured shared list.
+- **Entities created:** none. The shared entry has no personal midnight cleanup
+  or reward-reconciliation listener. Its items do not affect chore sensors,
+  missed days, daily bonuses, or personal progress.
+
+### 4.3 Global sensor entry (`type = "all_done_sensor"`)
 
 - **Config step:** a name (default "All chores done").
 - **Data:** `{"type": "all_done_sensor", "name": "..."}`
@@ -102,7 +118,7 @@ The integration registers a config flow. The first step asks what to add:
 - **Entities created:** one global `binary_sensor` covering every person's
   chores. Deviceless.
 
-### 4.3 Options flow (Configure on an entry)
+### 4.4 Options flow (Configure on an entry)
 
 - **Person entries** show a menu:
   - **Link a TODO list** — select or clear the person's HA `todo.*` entity.
@@ -115,6 +131,8 @@ The integration registers a config flow. The first step asks what to add:
     of day. The chore's
     `id` (and therefore its entity's unique_id, entity_id, and restore
     state) is preserved across renames.
+- **Shared chores entries** can replace their dedicated TODO list, subject to
+  the same not-linked-to-a-person validation.
 - **Global sensor entries** support a rename only.
 - Edit and remove selectors key chores by stable chore ID and include the
   time-of-day group in their labels, so chores with the same name remain
@@ -224,6 +242,14 @@ TODO entity ID as frontend metadata.
   supports an optional action response.
 - `routine_chores.set_todo_coins`: person, TODO item UID, and non-negative
   integer `coins`; positive values assign a reward and zero clears it.
+- `routine_chores.create_shared_todo`: non-empty item name and optional
+  non-negative integer `coins` (default zero); creates on the shared list.
+- `routine_chores.set_shared_todo_coins`: shared item UID and non-negative
+  integer `coins`; assigns or clears a pending shared item's value.
+- `routine_chores.claim_shared_todo`: person and shared item UID; moves the
+  pending item and optional reward to that person's linked list and supports an
+  optional response containing `item_uid`, `todo_entity`, `coins`, and
+  `shared_item_uid`.
 - Other future reward conditions can call the same add action. V1 does not
   provide an in-integration reward-rule editor or spend UI.
 
@@ -284,10 +310,11 @@ TODO entity ID as frontend metadata.
 - Both actions deliberately perform **no user/admin authorization check**. They
   may be called by users and userless automations under the trusted-household
   security model. The dashboard exposes no mutation endpoint or reward editor.
-- A rewarded list must be linked to exactly one enabled Routine Chores person.
-  Reward assignment and rewarded creation on a shared list are rejected.
-  Reconciliation skips existing
-  metadata while ownership is ambiguous, rather than paying multiple accounts.
+- A personally rewarded list must be linked to exactly one enabled Routine
+  Chores person. Personal reward assignment and rewarded creation on a list
+  linked to multiple people are rejected. Reconciliation skips existing metadata
+  while ownership is ambiguous, rather than paying multiple accounts. The
+  dedicated shared-list actions use separate ownership and claiming rules.
 - Completion is reconciled in the backend after TODO entity state changes and
   at entry setup. Thus completion through the routine card, native HA, or an
   automation has identical behavior. A completed item still present at startup
@@ -310,7 +337,40 @@ TODO entity ID as frontend metadata.
   `routine_chores/todo_rewards` WebSocket endpoint with TODO items and displays
   a `🪙 N` badge. It exposes no combined creation or reward-editing controls.
 
-### 5.6 Missed-day counter
+### 5.6 Shared chores and claiming
+
+- Shared creation and reward assignment reuse the TODO snapshot/UID-identification
+  helpers and persistent `TodoRewardStore`. Values are stored against the shared
+  list registry ID and source UID but are never reconciled into an account while
+  they remain shared.
+- `routine_chores.claim_shared_todo` resolves an enabled person and requires a
+  linked destination list owned by exactly that enabled person. The source and
+  destination must differ, and the source UID must identify a `needs_action`
+  item with a non-empty summary.
+- A per-source-list lock serializes claims. Destination creation takes the
+  existing destination-list lock, so a second claimant observes the removed
+  source UID instead of creating another copy.
+- The claim copies the summary, identifies exactly one new destination UID, and
+  stores the source coin value against that UID. Only then does it call native
+  `todo.remove_item` for the source and clear the source reward metadata.
+- Claiming never writes a coin transaction. Completing the destination item pays
+  under the normal personal TODO reconciliation and idempotency rules. Reopening,
+  midnight cleanup, and missed-day behavior are unchanged.
+- Cross-provider moves are not atomic. Destination or reward failures leave the
+  source present and produce an error directing the user to check for a copy
+  before retrying. If source deletion fails after the destination exists, the
+  error includes the destination UID and explicitly prohibits a second claim.
+  Failure to clear metadata after successful source deletion is logged without
+  converting the completed claim into a failure; orphaned source metadata cannot
+  be paid or displayed against an item.
+- `routine_chores/shared_todo` is an authenticated read-only WebSocket discovery
+  endpoint returning `{"entity_id": "todo.shared"}` or `null`. The existing
+  `routine_chores/todo_rewards` endpoint returns shared-list values in addition
+  to unambiguous personal-list values.
+- Shared actions follow the same trusted-household model as personal TODO
+  actions; the card has no creation or reward editor.
+
+### 5.7 Missed-day counter
 
 - **Missed-day sensor** (`sensor.<person>_missed_chore_days`)
   - `unique_id`: `"{entry.entry_id}:missed_days"`.
@@ -379,8 +439,9 @@ custom_components/routine_chores/
 ├── ledger.py              # append-only coin transactions in HA Store
 ├── missed_days.py         # idempotent missed person/date records in HA Store
 ├── todo_rewards.py        # TODO values, creation/assignment actions, reconciliation
+├── shared_chores.py       # shared TODO actions and serialized claiming
 ├── coin_services.py       # coin/reset actions and daily finalization
-├── websocket.py           # ledger history and read-only TODO reward endpoints
+├── websocket.py           # ledger, shared discovery, and TODO reward endpoints
 ├── people.py              # person entity/name/device resolution helpers
 ├── static.py              # card bundle serving + Lovelace resource registration
 ├── frontend/dist/         # compiled dashboard card bundle (committed)
@@ -391,7 +452,7 @@ custom_components/routine_chores/
 ```
 
 Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
-`all_done_sensor` → (`binary_sensor`). The frontend source lives in
+`all_done_sensor` → (`binary_sensor`); `shared_chores` → no platforms. The frontend source lives in
 `frontend/src/` at the repository root, including `routine-dashboard.ts`, and is bundled with esbuild
 (`npm run build`) into `frontend/dist/` inside the integration.
 
@@ -406,7 +467,11 @@ Platform routing: `person` → (`switch`, `binary_sensor`, `sensor`);
 | Toggle everyone's chores       | Global sensor turns on (if added).                           |
 | Midnight (local)               | All chore switches reset off; sensors recompute.             |
 | Complete a TODO item           | It stays checked; any configured optional reward is added to the ledger once. |
-| Assign TODO coins action       | Stores an optional value for a pending UID; zero clears it; shared lists are rejected. |
+| Assign TODO coins action       | Stores an optional value for a pending UID; zero clears it; lists linked to multiple people are rejected. |
+| Assign shared TODO coins       | Stores a pending shared UID's value without paying any account. |
+| Claim shared TODO              | The item and reward move to the selected person's list; the shared original is removed. |
+| Complete claimed TODO          | The transferred value is paid once under normal personal TODO rules. |
+| Midnight (shared TODO list)    | No Routine Chores cleanup or reconciliation runs. |
 | Reopen/recomplete rewarded TODO| No ledger reversal and no second payment for the same UID. |
 | Midnight (linked TODO list)    | Completed items are rewarded/reconciled, then removed; incomplete items are unchanged. |
 | Non-scheduled day              | Chore switch unavailable; excluded from all-done logic.      |
@@ -539,6 +604,31 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
 - The visual editor supports title, person filter, page size, and the same
   per-person palette choices as the Routine Chores card.
 
+### Shared Chores card (`routine-chores-shared-card`)
+
+- A separate claiming card using the configured shared TODO list:
+  ```yaml
+  type: custom:routine-chores-shared-card
+  title: Shared Chores
+  persons: [Alex, Sam]
+  ```
+- Reuses the All/person avatar picker, automatic palettes, optional `persons`
+  filter, and per-card `person_colors`. It resolves the selected person's stable
+  registry account back to the current `person.*` entity for the claim action.
+- Fetches only `needs_action` items and read-only reward metadata. Pending items
+  show a summary, optional `🪙 N` badge, and Claim button. The card never marks
+  shared items complete and has no creation or reward editor.
+- **All** leaves items visible but disables Claim with a selection prompt.
+  Claiming also requires a resolved person entity and linked personal TODO list.
+  Per-item pending state prevents repeated submissions from that card.
+- Successful claims remove the row immediately and refresh the authoritative
+  shared list. Shared TODO state changes and a 60-second timer trigger refreshes;
+  stale asynchronous responses are ignored. Backend locking remains the actual
+  concurrency guard across cards and clients.
+- The visual editor supports title, person filter, and palettes. The routine and
+  people layouts do not gain a separate shared section; claimed items appear in
+  the existing personal TODO display.
+
 ## 11. Known limitations / future work
 
 - No chore-management services (e.g. `routine_chores.add_chore`) — chores are
@@ -558,7 +648,8 @@ routine-chores-card.js` (committed; rebuilt via `npm run build` with
   config-flow validation, entry migration, switch schedule/restore/midnight
   behavior, TODO reset failure handling, the TODO midnight listener end to end,
   TODO creation/reward assignment/persistence/reconciliation/idempotency/
-  shared-list and partial-failure handling, all-done sensor summaries, coin
+  ambiguous-list handling, shared configuration, claiming, concurrent-claim,
+  reward-transfer and partial-failure handling, all-done sensor summaries, coin
   ledger behavior, and missed-day persistence, finalization, reset actions, and
   sensor updates. CI runs these tests alongside the frontend build and
   TypeScript check. Platform lifecycle/coordinator integration tests and

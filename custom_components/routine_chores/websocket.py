@@ -1,4 +1,4 @@
-"""WebSocket APIs for coin history and read-only TODO reward values."""
+"""WebSocket APIs for coin history, shared-list discovery, and TODO rewards."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from .const import (
     DOMAIN,
     TYPE_PERSON,
 )
+from .shared_chores import shared_todo_entity
 
 
 @websocket_api.websocket_command(
@@ -103,13 +104,27 @@ def websocket_todo_rewards(hass, connection, msg):
     ]
     rewards = (
         hass.data[DOMAIN][DATA_TODO_REWARD_STORE].rewards(registry_entry.id)
-        if registry_entry and len(linked_entries) == 1
+        if registry_entry
+        and (
+            len(linked_entries) == 1
+            or msg["entity_id"] == shared_todo_entity(hass)
+        )
         else {}
     )
     connection.send_result(msg["id"], {"rewards": rewards})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/shared_todo"}
+)
+@websocket_api.callback
+def websocket_shared_todo(hass, connection, msg):
+    """Return the configured shared TODO entity for the claiming card."""
+    connection.send_result(msg["id"], {"entity_id": shared_todo_entity(hass)})
+
+
 def async_register_websocket_api(hass: HomeAssistant) -> None:
-    """Register the history and read-only TODO reward endpoints."""
+    """Register history, shared-list discovery, and TODO reward endpoints."""
     websocket_api.async_register_command(hass, websocket_coin_transactions)
     websocket_api.async_register_command(hass, websocket_todo_rewards)
+    websocket_api.async_register_command(hass, websocket_shared_todo)

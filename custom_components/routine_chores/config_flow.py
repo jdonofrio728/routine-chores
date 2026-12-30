@@ -1,10 +1,11 @@
 """Config flow for Routine Chores.
 
-Two entry types:
+Three entry types:
 - A person entry: one HA person entity plus that person's list of chores,
   each with its own weekday schedule and time-of-day group. The chore list is
   managed via the options flow (Configure on the entry). An optional first
   chore can be added inline.
+- A singleton shared-chores entry linking a dedicated HA TODO list.
 - A single global "all chores done" sensor entry covering every person.
 """
 
@@ -16,7 +17,6 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
@@ -38,6 +38,7 @@ from .const import (
     TIME_OF_DAY_MORNING,
     TYPE_PERSON,
     TYPE_SENSOR,
+    TYPE_SHARED,
     WEEKDAYS,
 )
 from .people import async_get_person_name
@@ -51,6 +52,7 @@ DAY_OPTIONS = [
 
 TYPE_OPTIONS = [
     selector.SelectOptionDict(value=TYPE_PERSON, label="Person"),
+    selector.SelectOptionDict(value=TYPE_SHARED, label="Shared chores"),
     selector.SelectOptionDict(value=TYPE_SENSOR, label="'All chores done' sensor"),
 ]
 
@@ -177,6 +179,24 @@ def _resolve_person_id(hass: HomeAssistant, person_entity_id: str) -> str | None
     return None
 
 
+def _is_shared_todo(hass: HomeAssistant, todo_entity: str) -> bool:
+    """Return whether a TODO entity is reserved for shared chores."""
+    return any(
+        entry.data.get(CONF_TYPE) == TYPE_SHARED
+        and entry.data.get(CONF_TODO_ENTITY) == todo_entity
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
+def _todo_linked_to_person(hass: HomeAssistant, todo_entity: str) -> bool:
+    """Return whether a TODO entity already belongs to a person entry."""
+    return any(
+        entry.data.get(CONF_TYPE) == TYPE_PERSON
+        and entry.data.get(CONF_TODO_ENTITY) == todo_entity
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 def _chore_schema_with_defaults(data: dict[str, Any]) -> vol.Schema:
     """Schema pre-filled with the current values."""
     return vol.Schema(
@@ -208,6 +228,8 @@ class RoutineChoresConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             self._entry_type = user_input[CONF_TYPE]
             if self._entry_type == TYPE_PERSON:
                 return await self.async_step_person()
+            if self._entry_type == TYPE_SHARED:
+                return await self.async_step_shared()
             return await self.async_step_sensor()
 
         return self.async_show_form(
@@ -236,6 +258,10 @@ class RoutineChoresConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors[CONF_DAYS] = "at_least_one_day"
             elif days and not chore_name:
                 errors[CONF_CHORE_NAME] = "name_required"
+            elif user_input.get(CONF_TODO_ENTITY) and _is_shared_todo(
+                self.hass, user_input[CONF_TODO_ENTITY]
+            ):
+                errors[CONF_TODO_ENTITY] = "shared_todo"
             else:
                 await self.async_set_unique_id(person_id)
                 self._abort_if_unique_id_configured()
@@ -264,6 +290,38 @@ class RoutineChoresConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="person", data_schema=PERSON_SCHEMA, errors=errors
+        )
+
+    async def async_step_shared(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Create the singleton shared-chores TODO list entry."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            todo_entity = user_input[CONF_TODO_ENTITY]
+            if _todo_linked_to_person(self.hass, todo_entity):
+                errors[CONF_TODO_ENTITY] = "todo_in_use"
+            else:
+                await self.async_set_unique_id(TYPE_SHARED)
+                self._abort_if_unique_id_configured()
+                return self.async_create_entry(
+                    title="Shared Chores",
+                    data={
+                        CONF_TYPE: TYPE_SHARED,
+                        CONF_TODO_ENTITY: todo_entity,
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="shared",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_TODO_ENTITY): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="todo")
+                    )
+                }
+            ),
+            errors=errors,
         )
 
     async def async_step_sensor(
@@ -322,18 +380,50 @@ class RoutineChoresOptionsFlow(config_entries.OptionsFlow):
         """Show the chore management menu."""
         return self.async_show_menu(step_id="init", menu_options=MENU)
 
+    async def async_step_shared(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Replace the dedicated shared-chores TODO list."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            todo_entity = user_input[CONF_TODO_ENTITY]
+            if _todo_linked_to_person(self.hass, todo_entity):
+                errors[CONF_TODO_ENTITY] = "todo_in_use"
+            else:
+                return self._save_data(
+                    {CONF_TYPE: TYPE_SHARED, CONF_TODO_ENTITY: todo_entity}
+                )
+        return self.async_show_form(
+            step_id="shared",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_TODO_ENTITY,
+                        default=self.config_entry.data[CONF_TODO_ENTITY],
+                    ): selector.EntitySelector(
+                        selector.EntitySelectorConfig(domain="todo")
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
     async def async_step_todo(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Link or unlink this person's Home Assistant to-do list."""
+        errors: dict[str, str] = {}
         if user_input is not None:
             data = dict(self.config_entry.data)
             todo_entity = user_input.get(CONF_TODO_ENTITY)
-            if todo_entity:
-                data[CONF_TODO_ENTITY] = todo_entity
+            if todo_entity and _is_shared_todo(self.hass, todo_entity):
+                errors[CONF_TODO_ENTITY] = "shared_todo"
             else:
-                data.pop(CONF_TODO_ENTITY, None)
-            return self._save_data(data)
+                if todo_entity:
+                    data[CONF_TODO_ENTITY] = todo_entity
+                else:
+                    data.pop(CONF_TODO_ENTITY, None)
+                return self._save_data(data)
 
         schema = vol.Schema(
             {
@@ -345,7 +435,7 @@ class RoutineChoresOptionsFlow(config_entries.OptionsFlow):
                 )
             }
         )
-        return self.async_show_form(step_id="todo", data_schema=schema)
+        return self.async_show_form(step_id="todo", data_schema=schema, errors=errors)
 
     def _chore_options(self) -> list[selector.SelectOptionDict]:
         """Dropdown options keyed by chore id, with distinct display labels."""
@@ -370,6 +460,9 @@ class RoutineChoresOptionsFlow(config_entries.OptionsFlow):
     ) -> config_entries.ConfigFlowResult:
         """Manage the options."""
         entry = self.config_entry
+
+        if entry.data[CONF_TYPE] == TYPE_SHARED:
+            return await self.async_step_shared(user_input)
 
         if entry.data[CONF_TYPE] == TYPE_SENSOR:
             # The global sensor only supports a rename.

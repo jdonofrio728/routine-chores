@@ -9,6 +9,7 @@
 import { DOMAIN } from "./ha";
 import { RoutineChoresCard } from "./routine-chores-card";
 import { RoutineChoresLedgerCard } from "./coin-ledger-card";
+import { RoutineChoresSharedCard } from "./shared-chores-card";
 
 declare const __VERSION__: string;
 
@@ -41,6 +42,13 @@ win.customCards.push({
   preview: true,
   documentationURL: "https://github.com/jdonofrio728/routine-chores",
 });
+win.customCards.push({
+  type: "routine-chores-shared-card",
+  name: "Routine Chores Shared Chores",
+  description: "Claim shared TODO chores for a person and their linked TODO list.",
+  preview: true,
+  documentationURL: "https://github.com/jdonofrio728/routine-chores",
+});
 
 console.info(
   `%c ROUTINE-CHORES-CARD %c ${__VERSION__} `,
@@ -55,3 +63,4 @@ if (!customElements.get("routine-chores-card")) {
 
 export { RoutineChoresCard, DOMAIN };
 export { RoutineChoresLedgerCard };
+export { RoutineChoresSharedCard };

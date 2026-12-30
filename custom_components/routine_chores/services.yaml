@@ -137,3 +137,60 @@ set_todo_coins:
           min: 0
           step: 1
           mode: box
+create_shared_todo:
+  name: Create shared TODO
+  description: Create a pending chore on the dedicated shared TODO list and optionally assign the coins earned after it is claimed and completed.
+  fields:
+    item:
+      name: Item
+      description: The non-empty name of the shared chore to create.
+      required: true
+      selector:
+        text:
+    coins:
+      name: Coins
+      description: Optional coins to award after the claimed item is completed. Use 0 or omit this field for no reward.
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          step: 1
+          mode: box
+set_shared_todo_coins:
+  name: Set shared TODO coins
+  description: Assign or clear the optional completion reward for a pending item on the dedicated shared TODO list.
+  fields:
+    item_uid:
+      name: Item UID
+      description: The stable provider UID returned by todo.get_items for the shared item.
+      required: true
+      selector:
+        text:
+    coins:
+      name: Coins
+      description: Coins to award after the claimed item is completed. Use 0 to clear the reward.
+      required: true
+      selector:
+        number:
+          min: 0
+          step: 1
+          mode: box
+claim_shared_todo:
+  name: Claim shared TODO
+  description: Move a pending shared chore and its optional reward to a person's linked TODO list. Coins are awarded only when the personal item is completed.
+  fields:
+    person:
+      name: Person
+      description: The Routine Chores person whose linked TODO list should receive the chore.
+      required: true
+      selector:
+        entity:
+          filter:
+            domain: person
+    item_uid:
+      name: Item UID
+      description: The stable provider UID returned by todo.get_items for the shared item.
+      required: true
+      selector:
+        text:

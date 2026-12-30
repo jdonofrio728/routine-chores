@@ -6,6 +6,7 @@ DOMAIN = "routine_chores"
 CONF_TYPE = "type"
 TYPE_PERSON = "person"
 TYPE_SENSOR = "all_done_sensor"
+TYPE_SHARED = "shared_chores"
 
 # Coin ledger services.
 SERVICE_ADD_COINS = "add_coins"
@@ -14,6 +15,9 @@ SERVICE_BACKFILL_DAILY_BONUS = "backfill_daily_bonus"
 SERVICE_RESET_MISSED_DAYS = "reset_missed_days"
 SERVICE_CREATE_TODO = "create_todo"
 SERVICE_SET_TODO_COINS = "set_todo_coins"
+SERVICE_CREATE_SHARED_TODO = "create_shared_todo"
+SERVICE_SET_SHARED_TODO_COINS = "set_shared_todo_coins"
+SERVICE_CLAIM_SHARED_TODO = "claim_shared_todo"
 
 # Shared runtime data keys.
 DATA_COIN_LEDGER = "coin_ledger"

@@ -17,6 +17,7 @@ import {
   type CardConfig,
   type HomeAssistant,
   type LedgerCardConfig,
+  type SharedCardConfig,
 } from "./ha";
 import {
   isPersonColorScheme,
@@ -25,6 +26,7 @@ import {
 
 const CARD_TYPE = "custom:routine-chores-card";
 const LEDGER_CARD_TYPE = "custom:routine-chores-ledger-card";
+const SHARED_CARD_TYPE = "custom:routine-chores-shared-card";
 
 /**
  * How long to wait for `ha-form` to be defined before rendering the editor
@@ -63,7 +65,7 @@ async function ensureHaFormDefined(): Promise<void> {
 
 /** Create the editor element, with `ha-form` guaranteed to be loadable. */
 export async function getEditorElement(
-  cardMode: "routine" | "ledger" = "routine"
+  cardMode: "routine" | "ledger" | "shared" = "routine"
 ): Promise<HTMLElement> {
   await ensureHaFormDefined();
   const editor = document.createElement(
@@ -98,8 +100,8 @@ export class CardEditor extends LitElement {
   };
 
   hass?: HomeAssistant;
-  cardMode: "routine" | "ledger" = "routine";
-  private _config?: CardConfig | LedgerCardConfig;
+  cardMode: "routine" | "ledger" | "shared" = "routine";
+  private _config?: CardConfig | LedgerCardConfig | SharedCardConfig;
 
   static styles = css`
     :host {
@@ -108,7 +110,7 @@ export class CardEditor extends LitElement {
   `;
 
   /** Called by Home Assistant's card editor with the card configuration. */
-  setConfig(config: CardConfig | LedgerCardConfig): void {
+  setConfig(config: CardConfig | LedgerCardConfig | SharedCardConfig): void {
     this._config = config;
     this.requestUpdate();
   }
@@ -132,7 +134,7 @@ export class CardEditor extends LitElement {
         },
         { name: "hide_unscheduled", selector: { boolean: {} } }
       );
-    } else {
+    } else if (this.cardMode === "ledger") {
       schema.push({
         name: "page_size",
         selector: { number: { min: 1, max: 100, step: 1, mode: "box" } },
@@ -185,7 +187,7 @@ export class CardEditor extends LitElement {
       const routineConfig = config as CardConfig | undefined;
       value.layout = routineConfig?.layout === "routine" ? "routine" : "people";
       value.hide_unscheduled = routineConfig?.hide_unscheduled === true;
-    } else {
+    } else if (this.cardMode === "ledger") {
       const ledgerConfig = config as LedgerCardConfig | undefined;
       value.page_size = ledgerConfig?.page_size ?? 20;
     }
@@ -213,9 +215,14 @@ export class CardEditor extends LitElement {
 
     // Rebuild the config from the form, keeping YAML minimal: defaults are
     // omitted rather than written out.
-    const config: CardConfig | LedgerCardConfig = {
-      type: this.cardMode === "routine" ? CARD_TYPE : LEDGER_CARD_TYPE,
-    } as CardConfig | LedgerCardConfig;
+    const config: CardConfig | LedgerCardConfig | SharedCardConfig = {
+      type:
+        this.cardMode === "routine"
+          ? CARD_TYPE
+          : this.cardMode === "ledger"
+            ? LEDGER_CARD_TYPE
+            : SHARED_CARD_TYPE,
+    } as CardConfig | LedgerCardConfig | SharedCardConfig;
     if (typeof value.title === "string" && value.title.trim() !== "") {
       config.title = value.title.trim();
     }
@@ -227,7 +234,11 @@ export class CardEditor extends LitElement {
       if (value.hide_unscheduled === true) {
         routineConfig.hide_unscheduled = true;
       }
-    } else if (typeof value.page_size === "number" && value.page_size !== 20) {
+    } else if (
+      this.cardMode === "ledger" &&
+      typeof value.page_size === "number" &&
+      value.page_size !== 20
+    ) {
       (config as LedgerCardConfig).page_size = value.page_size;
     }
     if (Array.isArray(value.persons) && value.persons.length > 0) {

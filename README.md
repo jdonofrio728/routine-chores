@@ -19,6 +19,9 @@ done.
   list at local midnight; incomplete items are left alone. Individual pending
   items can optionally earn a one-time coin reward, shown as a read-only coin
   badge in the dashboard.
+- A separate, dedicated **Shared Chores** TODO list lets anyone claim a pending
+  chore into their personal TODO list. Its optional coin value moves with the
+  chore and is awarded only when the claimed item is completed.
 - Each chore creates a **switch** entity that:
   - is only *available* on its scheduled days (it disappears/greys out on other
     days),
@@ -94,8 +97,8 @@ npm run build
 ```
 
 The backend tests cover config flows, entry migration, switch restore/reset
-behavior, all-done sensor summaries, TODO cleanup and per-item rewards, and
-coin ledger/reward behavior. CI runs these checks on pushes and pull requests,
+behavior, all-done sensor summaries, TODO cleanup and per-item rewards, shared
+chore claiming and reward transfers, and coin ledger/reward behavior. CI runs these checks on pushes and pull requests,
 verifies that the committed card bundle matches its source, and validates the
 repository with HACS and hassfest.
 
@@ -106,6 +109,9 @@ repository with HACS and hassfest.
    - **Person** — pick the person from the dropdown, optionally link a TODO
      list, and optionally add a first chore with its weekday schedule and time
      of day right away.
+   - **Shared chores** — link one dedicated Home Assistant TODO list whose
+     pending items can be claimed. Only one shared entry can exist, and its list
+     cannot also be linked to a person.
    - **'All chores done' sensor** — the global sensor across everyone. Only
      one can exist.
 3. To add more chores, open the person's entry and click **Configure**:
@@ -151,6 +157,13 @@ The following Home Assistant actions can be used in automations or scripts:
   whole-number coin value. Use `0` to clear a reward. Rewards can only be
   assigned to pending items, and the list must be linked to exactly one enabled
   Routine Chores person so its coin account is unambiguous.
+- `routine_chores.create_shared_todo` — item name and optional coin value;
+  creates a pending item on the configured shared list.
+- `routine_chores.set_shared_todo_coins` — shared item UID and coin value; `0`
+  clears the value.
+- `routine_chores.claim_shared_todo` — person and shared item UID; moves the
+  item and its reward to that person's linked TODO list and can return the new
+  provider UID, destination list, coin value, and original shared UID.
 
 Example:
 
@@ -243,6 +256,57 @@ The Coin Ledger visual editor provides the same person filter and palette
 choices as the Routine Chores card. `page_size` controls how many transactions
 are fetched at a time (1–100); older entries load on demand.
 
+## Shared chores and claiming
+
+Add a **Shared chores** entry and select a dedicated Home Assistant TODO list.
+The list must not be linked to any Routine Chores person. Unlike personal TODO
+lists, Routine Chores never removes its completed items or pays rewards directly
+from it.
+
+Create a shared item with an optional reward:
+
+```yaml
+action: routine_chores.create_shared_todo
+data:
+  item: "Empty the dishwasher"
+  coins: 2
+response_variable: created_shared_todo
+```
+
+You can also use native `todo.add_item`, obtain the UID with `todo.get_items`,
+and assign a value with `routine_chores.set_shared_todo_coins`. There are no
+creation or reward-editing controls in the dashboard.
+
+Add the standalone card:
+
+```yaml
+type: custom:routine-chores-shared-card
+title: Shared Chores
+persons:
+  - Alex
+  - Sam
+person_colors:
+  Alex: ocean
+  Sam: rose
+```
+
+The card shows pending shared items and read-only **🪙 N** badges. Select a
+person, then select **Claim**. In **All** mode the list remains visible, but a
+person must be selected before claiming. The destination person needs a linked
+personal TODO list that is not shared with another enabled person.
+
+Claiming copies the item name, stores any reward against the new personal item
+UID, and then removes the shared original. The response includes `item_uid`,
+`todo_entity`, `coins`, and `shared_item_uid`. Claiming itself awards nothing;
+completing the personal item uses the normal one-time TODO payout and midnight
+cleanup. Simultaneous claims are serialized so only one personal copy is created.
+
+TODO providers do not offer an atomic cross-list move. If destination creation
+or reward persistence fails, the shared original remains and the error warns
+you to check for a destination copy before retrying. If the copy succeeds but
+the original cannot be removed, the error includes the new UID and explicitly
+warns not to claim it again; remove the shared original manually in that case.
+
 ## Missed chore days
 
 Each person has a `sensor.<person>_missed_chore_days` entity attached to their
@@ -270,7 +334,7 @@ history.
 
 ## Dashboard card
 
-The integration ships two Lovelace cards. **Routine Chores** shows **one
+The integration ships three Lovelace cards. **Routine Chores** shows **one
 widget per person**: today's chores as tappable chips (tap to mark done /
 not done), a per-person "done" counter, and — on chores not scheduled today —
 they're greyed out with a tooltip explaining their full weekly schedule.
@@ -340,7 +404,9 @@ person_colors:
 The visual editor provides a palette selector for each Routine Chores person.
 The palette tints the person's widget and chore chips in the `people` layout,
 and colors their avatar indicator and chore rows in the `routine` layout.
-The Coin Ledger card provides the same palette settings and person picker.
+The Coin Ledger and Shared Chores cards provide the same palette settings and
+person picker. The Shared Chores editor supports its title, person filter, and
+palettes; claiming is described in [Shared chores and claiming](#shared-chores-and-claiming).
 
 ### Installing the card (usually automatic)
 
@@ -348,7 +414,7 @@ The compiled card is served by the integration itself at
 `/routine_chores/routine-chores-card.js`, and the Lovelace **resource** is
 registered automatically when you (re)start Home Assistant with the
 integration loaded (storage-managed dashboards, the default). Its URL is
-version-stamped (`/routine_chores/routine-chores-card.js?v=0.5.0`), and each
+version-stamped (`/routine_chores/routine-chores-card.js?v=0.6.0`), and each
 release updates the resource in place so browsers can't keep an old copy of
 the module cached.
 
@@ -356,7 +422,7 @@ If your dashboards are YAML-managed — or registration was not possible, see
 the HA log for a notice — add the resource once by hand:
 
 1. Settings → Dashboards → ⋮ → **Resources** → **Add resource**.
-2. URL: `/routine_chores/routine-chores-card.js?v=0.5.0` (the version suffix
+2. URL: `/routine_chores/routine-chores-card.js?v=0.6.0` (the version suffix
    can be omitted; for YAML-managed resources, update it when upgrading), type
    **JavaScript module**.
 

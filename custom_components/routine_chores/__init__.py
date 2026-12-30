@@ -5,8 +5,8 @@ weekday schedule and time-of-day group, and may link a Home Assistant TODO list
 for the dashboard. It creates one switch per chore, per-person "all chores
 done" binary sensors, and coin balance and missed-day sensors. Persistent
 stores back coin actions, daily completion bonuses, optional TODO item rewards,
-and missed-day counts. A single additional config entry can provide a global
-all-done binary sensor.
+shared TODO claiming, and missed-day counts. Additional config entries provide
+a dedicated shared TODO list and an optional global all-done binary sensor.
 """
 
 from __future__ import annotations
@@ -34,9 +34,11 @@ from .const import (
     TIME_OF_DAY_VALUES,
     TYPE_PERSON,
     TYPE_SENSOR,
+    TYPE_SHARED,
 )
 from .ledger import CoinLedger
 from .missed_days import MissedDayStore
+from .shared_chores import async_register_shared_chore_services
 from .todo_rewards import (
     TodoRewardStore,
     async_reconcile_todo_rewards,
@@ -57,6 +59,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS_BY_TYPE = {
     TYPE_PERSON: (Platform.SWITCH, Platform.BINARY_SENSOR, Platform.SENSOR),
     TYPE_SENSOR: (Platform.BINARY_SENSOR,),
+    TYPE_SHARED: (),
 }
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -81,6 +84,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     domain_data[DATA_TODO_REWARD_STORE] = todo_rewards
     async_register_coin_services(hass, ledger, missed_days)
     async_register_todo_reward_service(hass, todo_rewards)
+    async_register_shared_chore_services(hass, todo_rewards)
     async_register_websocket_api(hass)
     unsubscribe = async_track_daily_chores(hass, ledger, missed_days)
     domain_data["daily_chores_unsubscribe"] = unsubscribe
@@ -107,7 +111,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Reload the entry whenever its data changes (options flow saves).
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
-    if todo_entity := entry.data.get(CONF_TODO_ENTITY):
+    todo_entity = (
+        entry.data.get(CONF_TODO_ENTITY)
+        if entry.data.get(CONF_TYPE) == TYPE_PERSON
+        else None
+    )
+    if todo_entity:
         @callback
         def handle_todo_midnight(now) -> None:
             """Reward and then reset this person's linked TODO list at midnight."""
@@ -123,7 +132,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             )
         )
 
-    await hass.config_entries.async_forward_entry_setups(entry, list(platforms))
+    if platforms:
+        await hass.config_entries.async_forward_entry_setups(entry, list(platforms))
 
     if todo_entity:
         todo_rewards = hass.data[DOMAIN][DATA_TODO_REWARD_STORE]
@@ -255,6 +265,8 @@ async def _async_clear_completed_todos(
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     platforms = list(PLATFORMS_BY_TYPE[entry.data[CONF_TYPE]])
+    if not platforms:
+        return True
     return await hass.config_entries.async_unload_platforms(entry, platforms)
 
 

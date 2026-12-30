@@ -123,3 +123,13 @@ export interface LedgerCardConfig {
   /** Number of transactions loaded per page, from 1 to 100. */
   page_size?: number;
 }
+
+export interface SharedCardConfig {
+  type: "custom:routine-chores-shared-card";
+  /** Optional card header; defaults to "Shared Chores". */
+  title?: string;
+  /** Optional filter matched case-insensitively against person device names. */
+  persons?: string[];
+  /** Optional accent palette per person, matching the Routine Chores card. */
+  person_colors?: Record<string, PersonColorScheme>;
+}
