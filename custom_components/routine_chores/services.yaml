@@ -110,6 +110,15 @@ create_todo:
           min: 0
           step: 1
           mode: box
+    idempotency_key:
+      name: Idempotency key
+      description: >-
+        Optional stable key for retry-safe creation. Reusing the key with the
+        same item and coin value returns the original TODO; reusing it with
+        different values fails.
+      required: false
+      selector:
+        text:
 set_todo_coins:
   name: Set TODO coins
   description: Assign or clear the optional one-time coin reward for an item on a person's linked TODO list.

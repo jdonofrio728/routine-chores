@@ -244,7 +244,9 @@ frontend metadata.
   with no scheduled chores.
 - `routine_chores.create_todo`: person, non-empty item name, and optional
   non-negative integer `coins` (default zero); creates a pending TODO and
-  supports an optional action response.
+  supports an optional action response. An optional `idempotency_key` makes
+  retries reuse the original creation result when the key, item, and coin value
+  match.
 - `routine_chores.set_todo_coins`: person, TODO item UID, and non-negative
   integer `coins`; positive values assign a reward and zero clears it.
 - `routine_chores.create_shared_todo`: non-empty item name and optional
@@ -272,6 +274,11 @@ frontend metadata.
   a non-negative whole number. Zero creates no reward metadata; a positive value
   associates the new UID with that value without immediately changing the
   ledger. Completion reconciliation pays it later under the normal rules.
+- `idempotency_key` is an optional non-empty string up to 255 characters. It is
+  scoped to the linked TODO list's stable entity-registry ID. The same key and
+  same `item`/`coins` return the saved UID and do not create another TODO;
+  reusing a key with different values raises an error. Create-request records
+  remain after the TODO is deleted so a delayed retry cannot recreate it.
 
   ```yaml
   action: routine_chores.create_todo
@@ -279,17 +286,20 @@ frontend metadata.
     person: person.jacob
     item: "Sweep lemon tree mess"
     coins: 2
+    idempotency_key: "bible-plan:household-plan:2027-01-12"
   response_variable: created_todo
   ```
 
-  The action supports an optional response containing the newly identified UID,
-  linked TODO entity, and configured value:
+  The action supports an optional response containing the identified UID,
+  linked TODO entity, configured value, and (when a key was supplied) whether
+  an earlier result was reused:
 
   ```yaml
   created_todo:
     item_uid: "provider-generated-uid"
     todo_entity: todo.jacob
     coins: 2
+    reused: false
   ```
 
   Native `todo.add_item` does not return its UID. While holding the existing
@@ -300,11 +310,23 @@ frontend metadata.
   reliably. The new item must be pending before a reward can be stored. Reward
   persistence uses `TodoRewardStore` directly under the list lock rather than
   recursively calling the assignment action.
-- Creation and reward persistence are not atomic. A failed `todo.add_item` never
-  writes metadata. If creation succeeds but metadata persistence fails, the item
-  remains, no full success is reported, and the error includes the UID when
-  known. It directs the caller to retry with `routine_chores.set_todo_coins`
-  rather than creating a duplicate TODO. Native `todo.add_item` followed by
+- For keyed creation, Routine Chores persists a pending request and baseline UID
+  snapshot before calling `todo.add_item`. It then persists the request result
+  and optional reward together. If a retry finds one matching item added since
+  the baseline, it finalizes and returns that UID instead of adding another.
+  Multiple matching items are treated as ambiguous and require manual
+  resolution. If no matching item is visible, the action attempts creation
+  again; a provider that reports stale or incomplete snapshots can therefore
+  still leave an uncertain outcome. This is retry-safe under normal provider
+  behavior, not a transactional exactly-once guarantee.
+- Creation and reward persistence are not atomic with the TODO provider. A
+  failed `todo.add_item` never writes final reward or completed-request metadata,
+  though a keyed request's pending intent remains. If creation succeeds but
+  final metadata persistence fails, the item remains and no full success is
+  reported. A keyed retry can use the persisted intent to recover the item and
+  finish saving its result; for an unkeyed request the error includes the UID
+  when known and directs the caller to `routine_chores.set_todo_coins` rather
+  than creating a duplicate. Native `todo.add_item` followed by
   `todo.get_items` and `routine_chores.set_todo_coins` remains available as a
   separate alternative.
 - `routine_chores.set_todo_coins` resolves the person's linked TODO entity and

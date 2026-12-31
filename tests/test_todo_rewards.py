@@ -23,6 +23,7 @@ from custom_components.routine_chores.const import (
 from custom_components.routine_chores.ledger import CoinLedger
 from custom_components.routine_chores.todo_rewards import (
     TodoRewardStore,
+    async_create_todo,
     async_reconcile_todo_rewards,
     async_register_todo_reward_service,
     async_set_todo_coins,
@@ -115,6 +116,8 @@ def _register_add_item(hass, state, *, entity_id: str = "todo.daily"):
                     "status": state.get("created_status", "needs_action"),
                 }
             )
+        if state.get("add_fail_after_create"):
+            raise HomeAssistantError("Add result was lost after provider creation")
 
     hass.services.async_register("todo", "add_item", add_item)
 
@@ -270,6 +273,159 @@ async def test_create_rewarded_todo_persists_uid_without_immediate_payment(hass)
     assert ledger.balance("alex-person") == 0
     _transactions, total = ledger.transactions(account_id="alex-person")
     assert total == 0
+
+
+async def test_create_todo_idempotency_key_reuses_saved_result_after_restart(hass):
+    """A stable key creates one item and survives loading a new store instance."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+    request = {
+        "person": person.entity_id,
+        "item": "Read Psalm 23",
+        "coins": 2,
+        "idempotency_key": "bible-plan:family:2027-01-12",
+    }
+
+    first = await hass.services.async_call(
+        DOMAIN,
+        SERVICE_CREATE_TODO,
+        request,
+        blocking=True,
+        return_response=True,
+    )
+    assert first == {
+        "item_uid": "new-1",
+        "todo_entity": "todo.daily",
+        "coins": 2,
+        "reused": False,
+    }
+    assert store.rewards(list_id) == {"new-1": 2}
+
+    restored_store = TodoRewardStore(hass)
+    await restored_store.async_load()
+    replay = await async_create_todo(
+        hass,
+        restored_store,
+        person=person.entity_id,
+        item=request["item"],
+        coins=request["coins"],
+        idempotency_key=request["idempotency_key"],
+    )
+
+    assert replay == {
+        "item_uid": "new-1",
+        "todo_entity": "todo.daily",
+        "coins": 2,
+        "reused": True,
+    }
+    assert len(state["add_calls"]) == 1
+    assert [item["uid"] for item in state["items"]] == ["new-1"]
+
+
+async def test_create_todo_idempotency_key_rejects_changed_request(hass):
+    """A key cannot silently change the item or its configured coin value."""
+    person, _entry = _person(hass)
+    _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    async_register_todo_reward_service(hass, store)
+    request = {
+        "person": person.entity_id,
+        "item": "Read Psalm 23",
+        "coins": 2,
+        "idempotency_key": "bible-plan:family:2027-01-12",
+    }
+
+    await hass.services.async_call(
+        DOMAIN, SERVICE_CREATE_TODO, request, blocking=True
+    )
+    with pytest.raises(HomeAssistantError, match="different item or coin value"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_CREATE_TODO,
+            {**request, "coins": 3},
+            blocking=True,
+        )
+
+    assert len(state["add_calls"]) == 1
+
+
+async def test_create_todo_idempotency_recovers_item_after_provider_error(hass):
+    """A retry discovers an item created just before the provider call errored."""
+    person, _entry = _person(hass)
+    _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    state["add_fail_after_create"] = True
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    request = {
+        "person": person.entity_id,
+        "item": "Read Psalm 23",
+        "coins": 0,
+        "idempotency_key": "bible-plan:family:2027-01-12",
+    }
+
+    with pytest.raises(HomeAssistantError, match="lost after provider creation"):
+        await async_create_todo(hass, store, **request)
+
+    state["add_fail_after_create"] = False
+    replay = await async_create_todo(hass, store, **request)
+
+    assert replay == {
+        "item_uid": "new-1",
+        "todo_entity": "todo.daily",
+        "coins": 0,
+        "reused": True,
+    }
+    assert len(state["add_calls"]) == 1
+
+
+async def test_create_todo_idempotency_recovers_after_result_save_failure(
+    hass, monkeypatch
+):
+    """A persisted intent recovers the item when saving the final result fails."""
+    person, _entry = _person(hass)
+    list_id = _todo_list(hass)
+    state = _register_items(hass, [])
+    _register_add_item(hass, state)
+    store = TodoRewardStore(hass)
+    await store.async_load()
+    request = {
+        "person": person.entity_id,
+        "item": "Read Psalm 23",
+        "coins": 2,
+        "idempotency_key": "bible-plan:family:2027-01-12",
+    }
+    real_save = store._store.async_save
+    save_count = 0
+
+    async def fail_final_save(data):
+        nonlocal save_count
+        save_count += 1
+        if save_count == 2:
+            raise OSError("Storage unavailable")
+        await real_save(data)
+
+    monkeypatch.setattr(store._store, "async_save", fail_final_save)
+    with pytest.raises(HomeAssistantError, match="saving its idempotency result"):
+        await async_create_todo(hass, store, **request)
+
+    restored_store = TodoRewardStore(hass)
+    await restored_store.async_load()
+    replay = await async_create_todo(hass, restored_store, **request)
+
+    assert replay["item_uid"] == "new-1"
+    assert replay["reused"] is True
+    assert restored_store.rewards(list_id) == {"new-1": 2}
+    assert len(state["add_calls"]) == 1
 
 
 @pytest.mark.parametrize(

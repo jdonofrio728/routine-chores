@@ -153,7 +153,8 @@ The following Home Assistant actions can be used in automations or scripts:
 - `routine_chores.create_todo` — person, a non-empty item name, and an optional
   non-negative whole-number coin value (default `0`). It creates a pending item
   on the person's linked TODO list and can return its provider UID, TODO entity,
-  and configured coin value.
+  configured coin value, and whether an idempotency key reused an earlier
+  result.
 - `routine_chores.set_todo_coins` — person, TODO item UID, and a non-negative
   whole-number coin value. Use `0` to clear a reward. Rewards can only be
   assigned to pending items, and the list must be linked to exactly one enabled
@@ -187,6 +188,7 @@ data:
   person: person.jacob
   item: "Sweep lemon tree mess"
   coins: 2
+  idempotency_key: "bible-plan:household-plan:2027-01-12"
 response_variable: created_todo
 ```
 
@@ -197,7 +199,16 @@ created_todo:
   item_uid: "provider-generated-uid"
   todo_entity: todo.jacob
   coins: 2
+  reused: false
 ```
+
+`idempotency_key` is optional. Give each logical TODO a stable key and reuse it
+when retrying that creation (for example, a plan ID plus the reading date).
+Keys are scoped to the person's linked TODO list. A repeat with the same key,
+item, and coin value returns the original UID without adding another item; its
+response has `reused: true`. Reusing a key with a different item or coin value
+fails. Keep the key unique per intended TODO. The key record is retained even if
+the TODO is later removed, so a delayed retry does not recreate it.
 
 Omit `coins`, or set it to `0`, to create an item without reward metadata. A
 positive value is stored against the new item UID; it does **not** add coins
@@ -208,10 +219,16 @@ person, just like explicit reward assignment.
 Because native `todo.add_item` does not return a UID, the action compares full
 list snapshots before and after creation and requires exactly one new UID. If it
 finds zero or multiple new UIDs, it raises an error rather than guessing; the
-item may already exist. Creation and metadata persistence are not atomic. If
-native creation fails, no reward is written. If the TODO is created but saving
-its reward fails, the TODO remains in place and the error includes its UID when
-known. Retry with `routine_chores.set_todo_coins` instead of creating a duplicate.
+item may already exist. When an idempotency key is supplied, Routine Chores
+persists a creation intent before calling the TODO provider and saves the
+identified UID, key, and optional reward together. A retry can recover a
+matching item from that intent. Because the TODO provider and Routine Chores
+storage cannot commit atomically, an interrupted or provider-inconsistent
+creation can still have an uncertain outcome; the key prevents ordinary retries
+from creating duplicates, but is not a provider-level exactly-once guarantee.
+Without an idempotency key, creation retains its prior behavior. If an
+unkeyed TODO is created but saving its reward fails, retry assignment with
+`routine_chores.set_todo_coins` instead of creating a duplicate.
 
 Alternatively, create items with Home Assistant's normal `todo.add_item` action,
 use `todo.get_items` to obtain the provider-assigned `uid`, and assign an optional
